@@ -1,5 +1,6 @@
-psycopg2-binary==2.8.6
-channels-redis
-tzdata
-django-environ
--e ./donation-tracker
+# tracker 本体は Dockerfile で donation-tracker（サブモジュール）からインストールする
+channels-redis~=4.3
+django-environ~=0.14
+psycopg[binary]~=3.3
+uvicorn[standard]~=0.58
+whitenoise~=6.12

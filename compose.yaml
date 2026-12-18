@@ -1,0 +1,31 @@
+# ローカルで本番と同じイメージを動かすための構成（本番は ECS Fargate）
+services:
+  app:
+    build: .
+    image: tracker-app
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://valkey:6379/0
+    ports:
+      - 8000:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: tracker
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - tracker-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres]
+      interval: 5s
+      retries: 10
+  valkey:
+    image: valkey/valkey:8
+volumes:
+  tracker-db:

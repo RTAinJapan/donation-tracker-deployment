@@ -1,54 +1,90 @@
 # donation-tracker-deployment
 
-Donation Tracker を Docker で起動するためのプロジェクトです.
+RTAinJapan の Donation Tracker を、コンテナとして動かすためのリポジトリです。
+本番は ECS Fargate で動かし、Cloudflare Tunnel（cloudflared のサイドカー）から公開します。
 
-## Checkout submodule
-
-Donation Tracker 本体を submodule として取得します.
-
-```sh
-git submodule init
-git submodule update
+```
+Cloudflare（tracker.rtain.jp）
+   │ Tunnel
+   ▼
+ECS Fargate タスク
+ ├ app        : このイメージ。uvicorn（ASGI）で HTTP と /ws/ を1プロセスで受ける。静的ファイルは WhiteNoise
+ └ cloudflared: localhost:8000 へ転送
+     ├ Aurora PostgreSQL
+     └ ElastiCache Serverless（Valkey）… Channels のレイヤー
 ```
 
-## For production
+## サブモジュールを取得する
 
-`.env` ファイルを用意して, `docker-compose` で起動します.
-
-```sh
-cp .env.production .env
-```
+Donation Tracker 本体は `donation-tracker` サブモジュールです。
 
 ```sh
-docker-compose -f "docker-compose.yml"  up -d --build
+git submodule update --init
 ```
 
-## For development
+## イメージ
 
-開発にも（多分）使えます. 開発時には `docker-compose.development.yml` を使います.
+`Dockerfile` は3段階でビルドします。
+
+1. Node 24 で webpack のバンドルをビルドする
+2. Python 3.11 の venv に tracker と依存をインストールし、翻訳（.po）をコンパイルする
+3. 実行用のイメージに venv とこのリポジトリの設定だけを入れ、`collectstatic` を済ませておく
+
+秘密情報はイメージに入れません。設定はすべて実行時の環境変数で渡します。
 
 ```sh
-cp .env.development .env
+docker build -t tracker-app .
 ```
 
-.env の `APP_SECRET` には https://djecrety.ir/ などで生成した文字列を設定してください.
+コンテナは `PORT`（既定 8000）で待ち受け、`/healthz` でヘルスチェックに応えます。
+`WEB_CONCURRENCY`（既定 2）で uvicorn のワーカー数を変えられます。
+
+## 環境変数
+
+| 変数 | 本番の例 | 説明 |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | （Secrets Manager） | 必須 |
+| `DJANGO_SECRET_KEY_FALLBACKS` | | 鍵を入れ替えるときの古い鍵（カンマ区切り） |
+| `DJANGO_DEBUG` | `false` | |
+| `DJANGO_ALLOWED_HOSTS` | `tracker.rtain.jp` | カンマ区切り |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://tracker.rtain.jp` | カンマ区切り |
+| `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` | Aurora のエンドポイント / `5432` / `tracker` | |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | （Secrets Manager） | RDS のシークレットの `username` / `password` キーを割り当てる |
+| `POSTGRES_SSLMODE` | `require` | |
+| `REDIS_URL` | `rediss://<エンドポイント>:6379` | Valkey Serverless は TLS 必須。空ならプロセス内のレイヤー（1プロセスのみ） |
+| `EMAIL_URL` | `smtp+tls://user:pass@host:587` | post_office が使う送信先 |
+| `DEFAULT_FROM_EMAIL` | | |
+| `PAYPAL_TEST` | `false` | |
+| `TRACKER_PRIVACY_POLICY_URL` | 既定: `https://rtain.jp/privacy-policy/` | |
+| `TRACKER_SWEEPSTAKES_URL` | | 賞品を扱うなら必須 |
+| `LOG_LEVEL` | `INFO` | |
+
+## Cloudflare Tunnel 越しの HTTPS
+
+TLS は Cloudflare で終端し、cloudflared から平文の HTTP で届きます。
+uvicorn は `--proxy-headers --forwarded-allow-ips 127.0.0.1` で起動しているので、
+同じタスクの cloudflared から来た `X-Forwarded-Proto` と `X-Forwarded-For` だけを信頼し、
+スキーム（https）とクライアントの IP を設定します。PayPal の署名がクライアントの IP を使うので、ここは大事です。
+
+HTTPS へのリダイレクトと HSTS は Cloudflare 側（Always Use HTTPS）で行います。
+
+## migrate などの管理コマンド
+
+同じイメージでコマンドを差し替えて実行します。
 
 ```sh
-docker-compose -f "docker-compose.development.yml"  up -d --build
+docker run --rm --env-file .env tracker-app python manage.py migrate --noinput
 ```
 
-コンテナが立ち上がったら django のセットアップを行います.
+本番では、cloudflared を含まない manage 用のタスク定義で `aws ecs run-task` します。
+
+## ローカルで動かす
 
 ```sh
-# DBテーブルのマイグレーション
-docker-compose exec gunicorn python manage.py migrate
-
-# 管理ユーザ作成
-docker-compose exec gunicorn python manage.py createsuperuser
+cp .env.example .env   # DJANGO_SECRET_KEY を設定する
+docker compose up -d --build
+docker compose exec app python manage.py migrate
+docker compose exec app python manage.py createsuperuser
 ```
 
-以下の URL で donation tracker が見れるようになります.
-
-- http://localhost:8080
-- http://localhost:8080/admin
-  - 管理画面には `createsuperuser` で作成したアカウントでログインできます.
+http://localhost:8000 と http://localhost:8000/admin/ で確認できます。
