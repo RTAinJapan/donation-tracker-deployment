@@ -82,7 +82,7 @@ docker run --rm --env-file .env tracker-app python manage.py migrate --noinput
 
 `.github/workflows/deploy.yml`（手動実行）で、ビルド → ECR → `migrate` → ECS サービスの更新まで行います。
 タスク定義は `ecs/task-definition.json` にあり、manage 用（app だけ）はワークフローの中でここから作ります。
-AWS・GitHub・Cloudflare 側で最初に用意するものは [docs/aws-setup.md](docs/aws-setup.md) にまとめています。
+AWS と Cloudflare の環境は [infra/](infra/README.md) の Terraform で作ります。
 
 ## ローカルで動かす
 

@@ -1,0 +1,93 @@
+# infra（Terraform）
+
+AWS と Cloudflare の環境を Terraform で作ります。作るものは次のとおりです。
+
+- ECR リポジトリ、CloudWatch Logs のロググループ、ECS クラスターとサービス（タスク数 0 で作る）
+- タスク用のセキュリティグループ（受信ルールなし）、Valkey（ElastiCache Serverless）
+- Secrets Manager の `tracker/app`（`DJANGO_SECRET_KEY` は自動生成、`TUNNEL_TOKEN` は Cloudflare から取得）
+- IAM ロール 3 つ（タスク実行、タスク、GitHub Actions 用の OIDC）
+- Cloudflare Tunnel、そのホスト名の設定、DNS レコード
+- 検証用の Aurora（本番のスナップショットから復元。`staging_snapshot_identifier` を外すと削除）
+
+既存の VPC、サブネット、本番の Aurora は作らずに、ID を変数で受け取ります。
+タスク定義のリビジョンとサービスのタスク数は、Terraform ではなくデプロイのワークフローと手作業で変えます。
+
+## 必要なもの
+
+- Terraform 1.10 以上、AWS CLI、`jq`、`gh`（GitHub CLI）
+- AWS の管理者権限の認証情報
+- Cloudflare の API トークン（環境変数 `CLOUDFLARE_API_TOKEN`）。権限は次の 2 つ
+  - Account → Cloudflare Tunnel → Edit
+  - Zone → DNS → Edit（`rtain.jp`）
+
+## 最初に 1 回だけ: state 用のバケット
+
+Terraform が作ったものの記録（state）を置くバケットです。ここだけは手で作ります。
+
+```sh
+aws s3api create-bucket --bucket rtainjapan-terraform-state \
+  --region ap-northeast-1 --create-bucket-configuration LocationConstraint=ap-northeast-1
+aws s3api put-bucket-versioning --bucket rtainjapan-terraform-state \
+  --versioning-configuration Status=Enabled
+```
+
+state にはパスワードなどの値も入ります。バケットは既定で暗号化され、公開もブロックされていますが、
+読める IAM ユーザーは必要な人だけにしてください。
+
+## 使い方
+
+```sh
+cd infra
+cp backend.hcl.example backend.hcl
+cp terraform.tfvars.example terraform.tfvars   # 値を埋める
+terraform init -backend-config=backend.hcl
+terraform plan
+terraform apply
+```
+
+### GitHub の変数を登録する
+
+`github_variables` の出力を、リポジトリの `production` 環境の変数としてまとめて登録します。
+
+```sh
+REPO=RTAinJapan/donation-tracker-deployment
+gh api -X PUT repos/$REPO/environments/production >/dev/null
+terraform output -json github_variables | jq -r 'to_entries[] | [.key, .value] | @tsv' |
+  while IFS=$'\t' read -r key value; do
+    gh variable set "$key" --env production --repo "$REPO" --body "$value"
+  done
+```
+
+`terraform apply` で DB の接続先などが変わったときは、これをもう一度実行します。
+
+### 最初のデプロイ
+
+1. Actions → Deploy → Run workflow でデプロイする（最初は ECR にイメージが無いので、サービスはタスク数 0 のまま）
+2. タスクを起動する: `aws ecs update-service --cluster tracker --service tracker --desired-count 1`
+
+### 検証用の DB を片付ける
+
+```sh
+aws ecs update-service --cluster tracker --service tracker --desired-count 0
+```
+
+そのあと `terraform.tfvars` の `staging_snapshot_identifier` を消して `terraform apply` すると、
+検証用のクラスターとそのシークレットが削除されます。
+
+## 本番の切り替えのとき
+
+`terraform.tfvars` を次のように変えて `terraform apply` し、GitHub の変数を登録し直します。
+
+- `database = "production"` と `production_db_host`・`production_db_secret_arn`・`production_db_security_group_id`
+- `app_host = "tracker.rtain.jp"`、`paypal_test = false`、`email_url` に本番の SMTP
+- **先に** Cloudflare のダッシュボードで、今の `tracker.rtain.jp` のレコード（EC2 向け）を削除しておく
+  （残っていると、Terraform が同じ名前のレコードを作れずに失敗します）
+
+## Terraform の外で行う Cloudflare の設定
+
+ゾーン全体に関わる設定なので、既存の設定を上書きしないよう手で確認します。
+
+- SSL/TLS → Edge Certificates で「Always Use HTTPS」をオンにする（HTTPS へのリダイレクトは Cloudflare に任せている）
+- **PayPal IPN**: Bot Fight Mode などのボット対策が、PayPal からの `/ipn/` への POST を弾くことがあります。
+  検証のときに Security → Events でブロックされていないかを確認し、弾かれていれば除外の設定をします。
+  これを忘れると、寄付が「入金済み」にならなくなります。

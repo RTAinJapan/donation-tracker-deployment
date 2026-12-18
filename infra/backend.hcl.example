@@ -1,0 +1,5 @@
+# cp backend.hcl.example backend.hcl して、terraform init -backend-config=backend.hcl で使う
+bucket       = "rtainjapan-terraform-state"
+key          = "donation-tracker/terraform.tfstate"
+region       = "ap-northeast-1"
+use_lockfile = true

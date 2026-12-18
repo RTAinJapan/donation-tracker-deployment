@@ -1,0 +1,24 @@
+# cp terraform.tfvars.example terraform.tfvars して値を入れる（terraform.tfvars はコミットしない）
+
+vpc_id            = "vpc-xxxxxxxx"
+public_subnet_ids = ["subnet-aaaaaaaa", "subnet-bbbbbbbb"]
+
+app_host           = "tracker-next.rtain.jp"
+paypal_test        = true
+default_from_email = "noreply@rtain.jp"
+# email_url は検証中は既定の consolemail:// のまま。本番の SMTP は切り替えのときに設定する
+
+# 検証用の DB（本番のスナップショットから復元する）
+database                    = "staging"
+staging_snapshot_identifier = "tracker-before-fargate-test"
+db_subnet_group_name        = "default-vpc-xxxxxxxx"
+db_admin_security_group_ids = ["sg-bastion"]
+
+# 切り替えのときに使う
+# database                        = "production"
+# production_db_host              = "xxx.cluster-xxxx.ap-northeast-1.rds.amazonaws.com"
+# production_db_secret_arn        = "arn:aws:secretsmanager:ap-northeast-1:123456789012:secret:rds!cluster-xxxx"
+# production_db_security_group_id = "sg-xxxxxxxx"
+
+cloudflare_account_id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+cloudflare_zone_id    = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
