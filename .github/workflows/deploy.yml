@@ -1,0 +1,107 @@
+name: Deploy
+
+# 本番の切り替え（初回の大きな移行）が終わるまでは手動実行のみ。
+# 切り替え後に、main への push でもデプロイするなら `push: branches: [main]` を足す
+on:
+  workflow_dispatch:
+    inputs:
+      skip_checks:
+        description: 'migrate に --skip-checks を付ける（初回の移行のときだけ）'
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # AWS への OIDC 認証
+  contents: read
+
+jobs:
+  deploy:
+    # Fargate は ARM（Graviton）で動かすので、ARM のランナーでそのままビルドする
+    runs-on: ubuntu-24.04-arm
+    environment: production
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ecs/task-definition.json の ${...} を GitHub の変数で埋め、
+      # そこから manage 用（app だけ、cloudflared なし）のタスク定義を作る
+      - name: Prepare task definitions
+        env:
+          POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
+          REDIS_URL: ${{ vars.REDIS_URL }}
+          DEFAULT_FROM_EMAIL: ${{ vars.DEFAULT_FROM_EMAIL }}
+          APP_SECRET_ARN: ${{ vars.APP_SECRET_ARN }}
+          DB_SECRET_ARN: ${{ vars.DB_SECRET_ARN }}
+        run: |
+          mkdir -p build
+          jq -f ecs/substitute-env.jq ecs/task-definition.json > build/service.json
+          jq -f ecs/manage-task-definition.jq build/service.json > build/manage.json
+
+      - id: render-service
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: build/service.json
+          container-name: app
+          image: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - id: render-manage
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: build/manage.json
+          container-name: app
+          image: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+
+      # 新しいイメージで migrate を1回だけ実行する。終了コードが 0 以外ならここで止まり、
+      # サービスは古いタスクのまま動き続ける
+      - name: Run migrate
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-manage.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          run-task: true
+          run-task-launch-type: FARGATE
+          run-task-subnets: ${{ vars.ECS_SUBNETS }}
+          run-task-security-groups: ${{ vars.ECS_SECURITY_GROUPS }}
+          run-task-assign-public-IP: ENABLED
+          run-task-started-by: github-actions-migrate
+          run-task-container-overrides: >-
+            [{"name": "app", "command": ["python", "manage.py", "migrate", "--noinput"${{ inputs.skip_checks && ', "--skip-checks"' || '' }}]}]
+          wait-for-task-stopped: true
+
+      - name: Deploy service
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-service.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          service: ${{ vars.ECS_SERVICE }}
+          wait-for-service-stability: true

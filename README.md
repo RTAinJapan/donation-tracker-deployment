@@ -76,7 +76,13 @@ HTTPS へのリダイレクトと HSTS は Cloudflare 側（Always Use HTTPS）�
 docker run --rm --env-file .env tracker-app python manage.py migrate --noinput
 ```
 
-本番では、cloudflared を含まない manage 用のタスク定義で `aws ecs run-task` します。
+本番では、cloudflared を含まない manage 用のタスク定義（`tracker-manage`）で `aws ecs run-task` します。
+
+## 本番へのデプロイ
+
+`.github/workflows/deploy.yml`（手動実行）で、ビルド → ECR → `migrate` → ECS サービスの更新まで行います。
+タスク定義は `ecs/task-definition.json` にあり、manage 用（app だけ）はワークフローの中でここから作ります。
+AWS・GitHub・Cloudflare 側で最初に用意するものは [docs/aws-setup.md](docs/aws-setup.md) にまとめています。
 
 ## ローカルで動かす
 
