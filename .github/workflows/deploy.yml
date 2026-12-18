@@ -57,6 +57,8 @@ jobs:
       # そこから manage 用（app だけ、cloudflared なし）のタスク定義を作る
       - name: Prepare task definitions
         env:
+          APP_HOST: ${{ vars.APP_HOST }}
+          PAYPAL_TEST: ${{ vars.PAYPAL_TEST }}
           POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
           REDIS_URL: ${{ vars.REDIS_URL }}
           DEFAULT_FROM_EMAIL: ${{ vars.DEFAULT_FROM_EMAIL }}

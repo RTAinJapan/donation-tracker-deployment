@@ -161,6 +161,8 @@ IAM の ID プロバイダーに `token.actions.githubusercontent.com`（対象�
 | `ECS_SERVICE` | `tracker` |
 | `ECS_SUBNETS` | パブリックサブネットの ID（カンマ区切り） |
 | `ECS_SECURITY_GROUPS` | `tracker-app` の ID |
+| `APP_HOST` | `tracker.rtain.jp`（検証中はテスト用のホスト名） |
+| `PAYPAL_TEST` | `false`（検証中は `true`） |
 | `POSTGRES_HOST` | Aurora のクラスターエンドポイント |
 | `REDIS_URL` | `rediss://<Valkey のエンドポイント>:6379` |
 | `DEFAULT_FROM_EMAIL` | 送信元アドレス |
@@ -178,7 +180,7 @@ IAM の ID プロバイダーに `token.actions.githubusercontent.com`（対象�
 
 ```sh
 # GitHub に登録するのと同じ値を環境変数に入れておく
-export AWS_ACCOUNT_ID=... AWS_REGION=ap-northeast-1 POSTGRES_HOST=... REDIS_URL=... \
+export AWS_ACCOUNT_ID=... AWS_REGION=ap-northeast-1 APP_HOST=... PAYPAL_TEST=... POSTGRES_HOST=... REDIS_URL=... \
   DEFAULT_FROM_EMAIL=... APP_SECRET_ARN=... DB_SECRET_ARN=...
 jq -f ecs/substitute-env.jq ecs/task-definition.json > /tmp/service.json
 aws ecs register-task-definition --cli-input-json file:///tmp/service.json
@@ -213,7 +215,7 @@ aws ecs execute-command --cluster tracker --task <タスク ID> --container app 
 
 1. Zero Trust → Networks → Tunnels で、cloudflared のトンネルを作る。表示されたトークンを `tracker/app` の `TUNNEL_TOKEN` に入れる。
 2. Public Hostname に `tracker.rtain.jp` → `http://localhost:8000` を追加する。
-   切り替えまでは、今の DNS レコードと重ならないように、テスト用のホスト名（例: `tracker-next.rtain.jp`）で動作を確認する。その場合は `DJANGO_ALLOWED_HOSTS` と `DJANGO_CSRF_TRUSTED_ORIGINS` にもそのホスト名を足す。
+   切り替えまでは、今の DNS レコードと重ならないように、テスト用のホスト名（例: `tracker-next.rtain.jp`）で動作を確認する。その場合は GitHub の変数 `APP_HOST` もそのホスト名にする。
 3. SSL/TLS → Edge Certificates で「Always Use HTTPS」をオンにする（HTTPS へのリダイレクトは Cloudflare に任せている）。
 4. **PayPal IPN**: Bot Fight Mode などのボット対策が PayPal からの POST を弾かないように、WAF のカスタムルールで `/ipn/` へのリクエストをスキップ対象にする。これを忘れると寄付が反映されなくなる。
 

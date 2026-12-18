@@ -16,15 +16,15 @@
       "linuxParameters": { "initProcessEnabled": true },
       "environment": [
         { "name": "DJANGO_DEBUG", "value": "false" },
-        { "name": "DJANGO_ALLOWED_HOSTS", "value": "tracker.rtain.jp" },
-        { "name": "DJANGO_CSRF_TRUSTED_ORIGINS", "value": "https://tracker.rtain.jp" },
+        { "name": "DJANGO_ALLOWED_HOSTS", "value": "${APP_HOST}" },
+        { "name": "DJANGO_CSRF_TRUSTED_ORIGINS", "value": "https://${APP_HOST}" },
         { "name": "POSTGRES_HOST", "value": "${POSTGRES_HOST}" },
         { "name": "POSTGRES_PORT", "value": "5432" },
         { "name": "POSTGRES_DB", "value": "tracker" },
         { "name": "POSTGRES_SSLMODE", "value": "require" },
         { "name": "REDIS_URL", "value": "${REDIS_URL}" },
         { "name": "DEFAULT_FROM_EMAIL", "value": "${DEFAULT_FROM_EMAIL}" },
-        { "name": "PAYPAL_TEST", "value": "false" },
+        { "name": "PAYPAL_TEST", "value": "${PAYPAL_TEST}" },
         { "name": "WEB_CONCURRENCY", "value": "2" }
       ],
       "secrets": [
