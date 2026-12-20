@@ -50,7 +50,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    # LocaleMiddleware は入れない: ブラウザの言語に関係なく常に LANGUAGE_CODE（日本語）で表示する
+    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -148,6 +148,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # ---- 言語とタイムゾーン ----
 
 LANGUAGE_CODE = 'ja'
+# 使える言語を日本語だけにする。tracker はブラウザの言語（Accept-Language）を見て
+# 表示言語を選ぶが、選べるのが日本語だけなので、英語のブラウザでも常に日本語になる
+LANGUAGES = [('ja', '日本語')]
 TIME_ZONE = 'Asia/Tokyo'
 USE_I18N = True
 USE_TZ = True
