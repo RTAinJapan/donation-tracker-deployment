@@ -52,7 +52,7 @@ variable "paypal_test" {
 }
 
 variable "email_url" {
-  description = "メールの送信先（django-environ の EMAIL_URL 形式）。検証中は本物の寄付者に届かないよう consolemail:// のままにする"
+  description = "メールの送信先（django-environ の EMAIL_URL 形式）。メール機能は使わないので consolemail://（送らずログに出す）のまま"
   type        = string
   default     = "consolemail://"
   sensitive   = true

@@ -91,6 +91,6 @@ aws ecs update-service --cluster tracker --service tracker --desired-count 0
 `terraform.tfvars` を次のように変えて `terraform apply` し、GitHub の変数を登録し直します。
 
 - `database = "production"`、`db_snapshot_identifier` に旧 tracker を止めてから取った本番のスナップショット、`db_instance_class` に旧 RDS と同じクラス。新しい DB（`tracker-production`）が作られ、旧 RDS には触らない。旧 RDS は問題が無いのを確かめてから手で消す
-- `app_host = "tracker.rtain.jp"`、`paypal_test = false`、`email_url` に本番の SMTP
+- `app_host = "tracker.rtain.jp"`、`paypal_test = false`（メール機能は使わないので `email_url` は既定の `consolemail://` のまま）
 - ホスト名が変わると証明書が作り直しになるので、検証のときと同じく、先に `-target=aws_acm_certificate.app` で証明書を作り、検証用の CNAME を XServer に追加してから全体を apply する
 - 最後に、XServer の `tracker.rtain.jp` のレコードを、今の EC2 の IP（A レコード）から ALB の DNS 名への CNAME に置き換える

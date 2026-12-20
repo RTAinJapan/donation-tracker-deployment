@@ -15,7 +15,7 @@ private_subnet_ids = ["subnet-cccccccc", "subnet-dddddddd"]
 app_host           = "tracker-next.rtain.jp"
 paypal_test        = true
 default_from_email = "noreply@rtain.jp"
-# email_url は検証中は既定の consolemail:// のまま。本番の SMTP は切り替えのときに設定する
+# email_url は既定の consolemail://（メールは送らずログに出すだけ）。メール機能は使わないので本番もこのまま
 
 # DB（本番 RDS のスナップショットから復元して作る）
 database                    = "staging"
