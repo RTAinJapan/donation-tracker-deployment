@@ -49,11 +49,11 @@ docker build -t tracker-app .
 | `DJANGO_DEBUG` | `false` | |
 | `DJANGO_ALLOWED_HOSTS` | `tracker.rtain.jp` | カンマ区切り |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://tracker.rtain.jp` | カンマ区切り |
-| `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` | Aurora のエンドポイント / `5432` / `tracker` | |
+| `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` | RDS のエンドポイント / `5432` / `tracker` | |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | （Secrets Manager） | RDS のシークレットの `username` / `password` キーを割り当てる |
 | `POSTGRES_SSLMODE` | `require` | |
 | `REDIS_URL` | `rediss://<エンドポイント>:6379` | ElastiCache は TLS を有効にしている。空ならプロセス内のレイヤー（1プロセスのみ） |
-| `EMAIL_URL` | `smtp+tls://user:pass@host:587` | post_office が使う送信先 |
+| `EMAIL_URL` | `consolemail://` | post_office が使う送信先。メール機能は使わないので、送らずにログへ出す |
 | `DEFAULT_FROM_EMAIL` | | |
 | `PAYPAL_TEST` | `false` | |
 | `TRACKER_PRIVACY_POLICY_URL` | 既定: `https://rtain.jp/privacy-policy/` | |

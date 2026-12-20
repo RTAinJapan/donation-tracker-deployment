@@ -10,7 +10,7 @@ AWS の環境を Terraform で作ります。作るものは次のとおりで�
 - タスク専用のパブリックサブネット（既存の IGW 向けルートテーブルに関連付け）
 - アプリの RDS for PostgreSQL（`db_snapshot_identifier` のスナップショットから復元。`database` が `staging` なら検証用、`production` なら削除保護とバックアップ付きの本番用）
 
-既存の VPC、サブネット、本番の RDS は作らずに、ID を変数で受け取ります。
+既存の VPC とサブネットは作らずに、ID を変数で受け取ります。旧 tracker の RDS には触りません。
 タスク定義のリビジョンとサービスのタスク数は、Terraform ではなくデプロイのワークフローと手作業で変えます。
 
 ## 必要なもの
@@ -92,5 +92,5 @@ aws ecs update-service --cluster tracker --service tracker --desired-count 0
 
 - `database = "production"`、`db_snapshot_identifier` に旧 tracker を止めてから取った本番のスナップショット、`db_instance_class` に旧 RDS と同じクラスにして、`terraform apply -replace='aws_db_instance.app[0]'` する（`-replace` が無いと検証用 DB の改名になる）。新しい DB（`tracker-production`）が作られ、旧 RDS には触らない。旧 RDS は問題が無いのを確かめてから手で消す
 - `app_host = "tracker.rtain.jp"`、`paypal_test = false`（メール機能は使わないので `email_url` は既定の `consolemail://` のまま）
-- ホスト名が変わると証明書が作り直しになるので、検証のときと同じく、先に `-target=aws_acm_certificate.app` で証明書を作り、検証用の CNAME を XServer に追加してから全体を apply する
+- ホスト名が変わると証明書が作り直しになるので、検証のときと同じく、先に `-target=aws_acm_certificate.app` で証明書を作り、検証用の CNAME を XServer に追加してから全体を apply する。`-target` の apply は、古い証明書がまだ ALB で使われているため、その削除が 10 分ほど止まったあとエラーになるが、想定どおり（古い証明書は全体の apply のあとに消える）
 - 最後に、XServer の `tracker.rtain.jp` のレコードを、今の EC2 の IP（A レコード）から ALB の DNS 名への CNAME に置き換える

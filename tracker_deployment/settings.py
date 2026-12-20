@@ -111,7 +111,7 @@ DATABASES = {
 }
 
 # ---- Channels（WebSocket）----
-# 本番は ElastiCache Serverless（Valkey）。TLS 必須なので rediss:// で渡す。
+# 本番は ElastiCache for Valkey（ノード1台）。TLS 必須なので rediss:// で渡す。
 # 未設定ならプロセス内のレイヤーを使う（1プロセスで動かすローカル開発向け）
 
 REDIS_URL = env.str('REDIS_URL', default='')
@@ -167,7 +167,7 @@ STORAGES = {
 }
 
 # ---- メール（post_office 経由で送る）----
-# 例: EMAIL_URL=smtp+tls://user:password@email-smtp.ap-northeast-1.amazonaws.com:587
+# RTAinJapan ではメール機能を使わないので、本番も EMAIL_URL=consolemail://（送らずログに出す）
 
 EMAIL_BACKEND = 'post_office.EmailBackend'
 _email = env.email_url(
