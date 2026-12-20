@@ -1,7 +1,16 @@
 # cp terraform.tfvars.example terraform.tfvars して値を入れる（terraform.tfvars はコミットしない）
 
-vpc_id            = "vpc-xxxxxxxx"
-public_subnet_ids = ["subnet-aaaaaaaa", "subnet-bbbbbbbb"]
+vpc_id = "vpc-xxxxxxxx"
+
+# タスク専用に新しく作るパブリックサブネット（VPC の空いている CIDR を AZ ごとに）
+app_subnets = {
+  "ap-northeast-1a" = "10.0.10.0/24"
+  "ap-northeast-1c" = "10.0.11.0/24"
+}
+# インターネットゲートウェイ向けの既存のルートテーブル
+internet_route_table_id = "rtb-xxxxxxxx"
+# Valkey を置く既存のプライベートサブネット（Aurora と同じもの）
+private_subnet_ids = ["subnet-cccccccc", "subnet-dddddddd"]
 
 app_host           = "tracker-next.rtain.jp"
 paypal_test        = true

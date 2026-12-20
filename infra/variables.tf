@@ -15,8 +15,26 @@ variable "vpc_id" {
   type = string
 }
 
-variable "public_subnet_ids" {
-  description = "Fargate のタスクと Valkey を置くサブネット。インターネットゲートウェイへの経路があること（NAT は使わない）"
+variable "app_subnets" {
+  description = <<-EOT
+    Fargate のタスク専用に作るパブリックサブネット。AZ ごとに CIDR を指定する（2 つ以上、VPC の空いている範囲）。
+    例: { "ap-northeast-1a" = "10.0.10.0/24", "ap-northeast-1c" = "10.0.11.0/24" }
+  EOT
+  type        = map(string)
+
+  validation {
+    condition     = length(var.app_subnets) >= 2
+    error_message = "異なる AZ に 2 つ以上指定する"
+  }
+}
+
+variable "internet_route_table_id" {
+  description = "インターネットゲートウェイへの経路を持つ既存のルートテーブル。app_subnets をこれに関連付ける"
+  type        = string
+}
+
+variable "private_subnet_ids" {
+  description = "Valkey を置くプライベートサブネット（異なる AZ に 2 つ以上）。Aurora と同じものでよい"
   type        = list(string)
 }
 

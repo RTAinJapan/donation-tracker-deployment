@@ -7,7 +7,7 @@ output "github_variables" {
     ECR_REPOSITORY      = aws_ecr_repository.app.name
     ECS_CLUSTER         = aws_ecs_cluster.this.name
     ECS_SERVICE         = aws_ecs_service.app.name
-    ECS_SUBNETS         = join(",", var.public_subnet_ids)
+    ECS_SUBNETS         = join(",", local.app_subnet_ids)
     ECS_SECURITY_GROUPS = aws_security_group.app.id
     APP_HOST            = var.app_host
     PAYPAL_TEST         = tostring(var.paypal_test)

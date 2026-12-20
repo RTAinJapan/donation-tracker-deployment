@@ -1,3 +1,30 @@
+# ---- Fargate のタスク専用のパブリックサブネット ----
+# タスクにパブリック IP を付け、NAT を使わずに ECR と Cloudflare へ出る
+
+resource "aws_subnet" "app" {
+  for_each = var.app_subnets
+
+  vpc_id                  = var.vpc_id
+  availability_zone       = each.key
+  cidr_block              = each.value
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name = "${var.name}-app-${substr(each.key, -2, 2)}"
+  }
+}
+
+resource "aws_route_table_association" "app" {
+  for_each = aws_subnet.app
+
+  subnet_id      = each.value.id
+  route_table_id = var.internet_route_table_id
+}
+
+locals {
+  app_subnet_ids = [for s in aws_subnet.app : s.id]
+}
+
 # タスク用。受信ルールは無し（cloudflared から外向きに接続するだけ）
 resource "aws_security_group" "app" {
   name        = "${var.name}-app"
@@ -31,7 +58,7 @@ resource "aws_elasticache_serverless_cache" "valkey" {
   name                 = var.name
   engine               = "valkey"
   major_engine_version = "8"
-  subnet_ids           = var.public_subnet_ids
+  subnet_ids           = var.private_subnet_ids
   security_group_ids   = [aws_security_group.valkey.id]
 
   cache_usage_limits {
