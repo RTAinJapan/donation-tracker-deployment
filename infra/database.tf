@@ -20,7 +20,12 @@ resource "aws_security_group" "staging_db" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "staging_db" {
-  for_each = local.staging ? toset(concat([aws_security_group.app.id], var.db_admin_security_group_ids)) : toset([])
+  # for_each のキーは plan 時に決まっている必要があるので、固定の名前をキーにする
+  # (app の SG ID は apply するまで分からないため、値側に置く)
+  for_each = local.staging ? merge(
+    { app = aws_security_group.app.id },
+    { for i, id in var.db_admin_security_group_ids : "admin-${i}" => id },
+  ) : {}
 
   security_group_id            = aws_security_group.staging_db[0].id
   referenced_security_group_id = each.value
