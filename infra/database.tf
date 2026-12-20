@@ -37,10 +37,13 @@ resource "aws_vpc_security_group_ingress_rule" "staging_db" {
 resource "aws_db_instance" "staging" {
   count = local.staging ? 1 : 0
 
-  identifier             = "${var.name}-staging"
-  snapshot_identifier    = var.staging_snapshot_identifier
-  engine                 = data.aws_db_snapshot.staging_source[0].engine
-  engine_version         = data.aws_db_snapshot.staging_source[0].engine_version
+  identifier          = "${var.name}-staging"
+  snapshot_identifier = var.staging_snapshot_identifier
+  engine              = data.aws_db_snapshot.staging_source[0].engine
+  engine_version      = data.aws_db_snapshot.staging_source[0].engine_version
+  # 暗号化はスナップショットから引き継がれる。書いておかないと、
+  # Terraform が「未指定（null）に戻す」差分を出して毎回作り直してしまう
+  storage_encrypted      = data.aws_db_snapshot.staging_source[0].encrypted
   instance_class         = var.staging_instance_class
   db_subnet_group_name   = var.db_subnet_group_name
   vpc_security_group_ids = [aws_security_group.staging_db[0].id]
