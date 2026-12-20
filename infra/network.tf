@@ -62,7 +62,7 @@ resource "aws_elasticache_subnet_group" "valkey" {
 }
 
 resource "aws_elasticache_replication_group" "valkey" {
-  replication_group_id       = var.name
+  replication_group_id       = "${var.name}-valkey"
   description                = "donation tracker Channels layer"
   engine                     = "valkey"
   engine_version             = "8.0"
