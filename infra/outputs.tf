@@ -19,21 +19,24 @@ output "github_variables" {
   }
 }
 
-# XServer の DNS に追加するレコード
-output "dns_records" {
-  description = "XServer の DNS に追加する CNAME。1 つ目は証明書の検証用、2 つ目はサイト本体"
-  value = concat(
-    [for o in aws_acm_certificate.app.domain_validation_options : {
-      name  = o.resource_record_name
-      type  = o.resource_record_type
-      value = o.resource_record_value
-    }],
-    [{
-      name  = "${var.app_host}."
-      type  = "CNAME"
-      value = "${aws_lb.app.dns_name}."
-    }],
-  )
+# XServer の DNS に追加するレコード。証明書だけを先に作った段階でも出るよう、2 つに分けている
+
+output "acm_validation_records" {
+  description = "証明書の検証用に XServer に追加する CNAME"
+  value = [for o in aws_acm_certificate.app.domain_validation_options : {
+    name  = o.resource_record_name
+    type  = o.resource_record_type
+    value = o.resource_record_value
+  }]
+}
+
+output "app_dns_record" {
+  description = "サイト本体のために XServer に追加する CNAME（ALB 向け）"
+  value = {
+    name  = "${var.app_host}."
+    type  = "CNAME"
+    value = "${aws_lb.app.dns_name}."
+  }
 }
 
 output "staging_db_endpoint" {

@@ -43,10 +43,10 @@ terraform init -backend-config=backend.hcl
 
 # 1. 先に証明書だけ作り、検証用の CNAME を出す
 terraform apply -target=aws_acm_certificate.app
-terraform output -json dns_records
+terraform output -json acm_validation_records
 ```
 
-`dns_records` の 1 つ目（`_xxxx.tracker-next.rtain.jp` のような名前）を、XServer の DNS 設定に CNAME として追加します。
+`acm_validation_records`（`_xxxx.tracker-next.rtain.jp` のような名前）を、XServer の DNS 設定に CNAME として追加します。
 数分〜数十分で ACM の証明書が「発行済み」になります。
 
 ```sh
@@ -55,7 +55,7 @@ terraform plan
 terraform apply
 ```
 
-最後に、`dns_records` の 2 つ目（`tracker-next.rtain.jp` → ALB の DNS 名）を XServer に CNAME として追加すると、サイトが開けるようになります。
+最後に、`terraform output -json app_dns_record`（`tracker-next.rtain.jp` → ALB の DNS 名）を XServer に CNAME として追加すると、サイトが開けるようになります。
 
 ### GitHub の変数を登録する
 
