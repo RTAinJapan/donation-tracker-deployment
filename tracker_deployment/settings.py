@@ -201,10 +201,6 @@ LOGGING = {
 # ---- トラッカー ----
 
 PAYPAL_TEST = env.bool('PAYPAL_TEST', default=True)
-# 移行前の寄付（custom が "{id}:{domainId}" の旧形式）に届く返金などの IPN も処理する
-TRACKER_PAYPAL_ALLOW_OLD_IPN_FORMAT = env.bool(
-    'TRACKER_PAYPAL_ALLOW_OLD_IPN_FORMAT', default=True
-)
 TRACKER_HAS_CELERY = False
 TRACKER_PRIVACY_POLICY_URL = env.str(
     'TRACKER_PRIVACY_POLICY_URL', default='https://rtain.jp/privacy-policy/'
