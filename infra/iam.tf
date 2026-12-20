@@ -26,8 +26,7 @@ data "aws_iam_policy_document" "execution_secrets" {
     actions = ["secretsmanager:GetSecretValue"]
     resources = compact([
       aws_secretsmanager_secret.app.arn,
-      one(aws_secretsmanager_secret.staging_db[*].arn),
-      var.production_db_secret_arn,
+      one(aws_secretsmanager_secret.db[*].arn),
     ])
   }
 }

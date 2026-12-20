@@ -76,8 +76,9 @@ variable "task_memory" {
 
 variable "database" {
   description = <<-EOT
-    アプリがつなぐ DB。"staging" なら下の staging_snapshot_identifier から復元した検証用の DB、
-    "production" なら production_db_* で指定した本番の RDS
+    アプリが使う DB の種類。どちらも db_snapshot_identifier から復元して作る。
+    "staging" は検証用（tracker-staging）、"production" は本番用（tracker-production。削除保護とバックアップあり）。
+    切り替えると DB は作り直される
   EOT
   type        = string
   default     = "staging"
@@ -88,15 +89,16 @@ variable "database" {
   }
 }
 
-variable "staging_snapshot_identifier" {
-  description = "検証用の DB の復元元にする、本番 RDS のスナップショット。null にすると検証用の DB を削除する"
+variable "db_snapshot_identifier" {
+  description = "DB の復元元にするスナップショット。作ったあとに変えても DB は作り直されない。null にすると DB を削除する"
   type        = string
   default     = null
 }
 
-variable "staging_instance_class" {
-  type    = string
-  default = "db.t4g.micro"
+variable "db_instance_class" {
+  description = "DB のインスタンスクラス。本番は旧 RDS と同じものにする"
+  type        = string
+  default     = "db.t4g.micro"
 }
 
 variable "db_subnet_group_name" {
@@ -105,27 +107,9 @@ variable "db_subnet_group_name" {
 }
 
 variable "db_admin_security_group_ids" {
-  description = "検証用クラスターに 5432 で入れるようにする SG（fixes.sql を流す踏み台など）"
+  description = "DB に 5432 で入れるようにする SG（fixes.sql を流す踏み台など）"
   type        = list(string)
   default     = []
-}
-
-variable "production_db_host" {
-  description = "本番の RDS のエンドポイント（ホスト名のみ。database = production のとき）"
-  type        = string
-  default     = null
-}
-
-variable "production_db_secret_arn" {
-  description = "本番の RDS の username / password が入ったシークレットの ARN（database = production のとき）"
-  type        = string
-  default     = null
-}
-
-variable "production_db_security_group_id" {
-  description = "本番の RDS の SG。指定すると、タスクからの 5432 を許可するルールを足す"
-  type        = string
-  default     = null
 }
 
 # ---- GitHub Actions ----

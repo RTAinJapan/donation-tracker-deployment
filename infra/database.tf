@@ -1,77 +1,117 @@
-# 検証用の RDS for PostgreSQL。本番のスナップショットから復元する。
-# staging_snapshot_identifier を null に戻すと削除される（最終スナップショットは取らない）
+# アプリが使う RDS for PostgreSQL。本番 RDS のスナップショットから復元して作る。
+#
+# - database = "staging"    … 検証用（tracker-staging）。削除保護・バックアップなし
+# - database = "production" … 本番用（tracker-production）。削除保護と 7 日分の自動バックアップあり
+#
+# 切り替えの日は、旧 tracker を止めてから取ったスナップショットを db_snapshot_identifier に
+# 指定し、database = "production" にして apply する。旧 RDS には触らないので、
+# 戻すときは旧 tracker を起動し直すだけでよい。
+#
+# db_snapshot_identifier は、作ったあとに変えても DB は作り直されない（ignore_changes）。
+# null にすると DB を削除する（検証用の片付け用。本番は削除保護で止まる）。
 
-resource "random_password" "staging_db" {
-  count   = local.staging ? 1 : 0
+locals {
+  production_db = var.database == "production"
+}
+
+resource "random_password" "db" {
+  count   = local.db_enabled ? 1 : 0
   length  = 32
   special = false
 }
 
-data "aws_db_snapshot" "staging_source" {
-  count                  = local.staging ? 1 : 0
-  db_snapshot_identifier = var.staging_snapshot_identifier
+data "aws_db_snapshot" "source" {
+  count                  = local.db_enabled ? 1 : 0
+  db_snapshot_identifier = var.db_snapshot_identifier
 }
 
-resource "aws_security_group" "staging_db" {
-  count       = local.staging ? 1 : 0
-  name        = "${var.name}-staging-db"
-  description = "donation tracker staging RDS"
+resource "aws_security_group" "db" {
+  count       = local.db_enabled ? 1 : 0
+  name        = "${var.name}-${var.database}-db"
+  description = "donation tracker ${var.database} RDS"
   vpc_id      = var.vpc_id
 }
 
-resource "aws_vpc_security_group_ingress_rule" "staging_db" {
+resource "aws_vpc_security_group_ingress_rule" "db" {
   # for_each のキーは plan 時に決まっている必要があるので、固定の名前をキーにする
   # (app の SG ID は apply するまで分からないため、値側に置く)
-  for_each = local.staging ? merge(
+  for_each = local.db_enabled ? merge(
     { app = aws_security_group.app.id },
     { for i, id in var.db_admin_security_group_ids : "admin-${i}" => id },
   ) : {}
 
-  security_group_id            = aws_security_group.staging_db[0].id
+  security_group_id            = aws_security_group.db[0].id
   referenced_security_group_id = each.value
   ip_protocol                  = "tcp"
   from_port                    = 5432
   to_port                      = 5432
 }
 
-resource "aws_db_instance" "staging" {
-  count = local.staging ? 1 : 0
+resource "aws_db_instance" "app" {
+  count = local.db_enabled ? 1 : 0
 
-  identifier          = "${var.name}-staging"
-  snapshot_identifier = var.staging_snapshot_identifier
-  engine              = data.aws_db_snapshot.staging_source[0].engine
-  engine_version      = data.aws_db_snapshot.staging_source[0].engine_version
+  identifier          = "${var.name}-${var.database}"
+  snapshot_identifier = var.db_snapshot_identifier
+  engine              = data.aws_db_snapshot.source[0].engine
+  engine_version      = data.aws_db_snapshot.source[0].engine_version
   # 暗号化はスナップショットから引き継がれる。書いておかないと、
   # Terraform が「未指定（null）に戻す」差分を出して毎回作り直してしまう
-  storage_encrypted      = data.aws_db_snapshot.staging_source[0].encrypted
-  instance_class         = var.staging_instance_class
+  storage_encrypted      = data.aws_db_snapshot.source[0].encrypted
+  instance_class         = var.db_instance_class
   db_subnet_group_name   = var.db_subnet_group_name
-  vpc_security_group_ids = [aws_security_group.staging_db[0].id]
+  vpc_security_group_ids = [aws_security_group.db[0].id]
   publicly_accessible    = false
   multi_az               = false
-  # 本番と同じパスワードを使い回さないよう、復元後に変更する
-  password                = random_password.staging_db[0].result
-  backup_retention_period = 0
-  skip_final_snapshot     = true
-  deletion_protection     = false
-  apply_immediately       = true
+  # 旧環境と同じパスワードを使い回さないよう、復元後に変更する
+  password                  = random_password.db[0].result
+  backup_retention_period   = local.production_db ? 7 : 0
+  deletion_protection       = local.production_db
+  skip_final_snapshot       = !local.production_db
+  final_snapshot_identifier = local.production_db ? "${var.name}-production-final" : null
+  apply_immediately         = true
 
   lifecycle {
     ignore_changes = [snapshot_identifier]
   }
 }
 
-resource "aws_secretsmanager_secret" "staging_db" {
-  count                   = local.staging ? 1 : 0
-  name                    = "${var.name}/staging-db"
-  recovery_window_in_days = 0
+resource "aws_secretsmanager_secret" "db" {
+  count                   = local.db_enabled ? 1 : 0
+  name                    = "${var.name}/${var.database}-db"
+  recovery_window_in_days = local.production_db ? 7 : 0
 }
 
-resource "aws_secretsmanager_secret_version" "staging_db" {
-  count     = local.staging ? 1 : 0
-  secret_id = aws_secretsmanager_secret.staging_db[0].id
+resource "aws_secretsmanager_secret_version" "db" {
+  count     = local.db_enabled ? 1 : 0
+  secret_id = aws_secretsmanager_secret.db[0].id
   secret_string = jsonencode({
-    username = aws_db_instance.staging[0].username
-    password = random_password.staging_db[0].result
+    username = aws_db_instance.app[0].username
+    password = random_password.db[0].result
   })
+}
+
+# 以前の名前（検証用だけだったころ）から引き継ぐ
+moved {
+  from = random_password.staging_db
+  to   = random_password.db
+}
+moved {
+  from = aws_security_group.staging_db
+  to   = aws_security_group.db
+}
+moved {
+  from = aws_vpc_security_group_ingress_rule.staging_db
+  to   = aws_vpc_security_group_ingress_rule.db
+}
+moved {
+  from = aws_db_instance.staging
+  to   = aws_db_instance.app
+}
+moved {
+  from = aws_secretsmanager_secret.staging_db
+  to   = aws_secretsmanager_secret.db
+}
+moved {
+  from = aws_secretsmanager_secret_version.staging_db
+  to   = aws_secretsmanager_secret_version.db
 }

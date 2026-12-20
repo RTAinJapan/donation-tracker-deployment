@@ -17,14 +17,14 @@ paypal_test        = true
 default_from_email = "noreply@rtain.jp"
 # email_url は検証中は既定の consolemail:// のまま。本番の SMTP は切り替えのときに設定する
 
-# 検証用の DB（本番のスナップショットから復元する）
+# DB（本番 RDS のスナップショットから復元して作る）
 database                    = "staging"
-staging_snapshot_identifier = "tracker-before-fargate-test"
+db_snapshot_identifier      = "tracker-before-fargate-test"
+db_instance_class           = "db.t4g.micro"
 db_subnet_group_name        = "default-vpc-xxxxxxxx"
 db_admin_security_group_ids = ["sg-bastion"]
 
-# 切り替えのときに使う
-# database                        = "production"
-# production_db_host              = "xxx.xxxx.ap-northeast-1.rds.amazonaws.com"
-# production_db_secret_arn        = "arn:aws:secretsmanager:ap-northeast-1:123456789012:secret:tracker/production-db-xxxxxx"
-# production_db_security_group_id = "sg-xxxxxxxx"
+# 切り替えのときは、旧 tracker を止めてから取ったスナップショットを使う
+# database               = "production"
+# db_snapshot_identifier = "tracker-before-cutover-20270105"
+# db_instance_class      = "<旧 RDS と同じクラス>"

@@ -39,16 +39,20 @@ output "app_dns_record" {
   }
 }
 
-output "staging_db_endpoint" {
-  description = "fixes.sql を流す先（検証用の DB）"
-  value       = one(aws_db_instance.staging[*].address)
+output "db_endpoint" {
+  description = "fixes.sql を流す先（このアプリの DB）"
+  value       = one(aws_db_instance.app[*].address)
 }
 
-output "staging_db_username" {
-  value = one(aws_db_instance.staging[*].username)
+output "db_name" {
+  value = one(aws_db_instance.app[*].db_name)
 }
 
-output "staging_db_password" {
-  value     = one(random_password.staging_db[*].result)
+output "db_username" {
+  value = one(aws_db_instance.app[*].username)
+}
+
+output "db_password" {
+  value     = one(random_password.db[*].result)
   sensitive = true
 }

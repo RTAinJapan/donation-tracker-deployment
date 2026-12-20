@@ -8,7 +8,7 @@ AWS の環境を Terraform で作ります。作るものは次のとおりで�
 - IAM ロール 3 つ（タスク実行、タスク、GitHub Actions 用の OIDC）
 - ALB（HTTPS と、HTTP からのリダイレクト）、ACM の証明書
 - タスク専用のパブリックサブネット（既存の IGW 向けルートテーブルに関連付け）
-- 検証用の RDS for PostgreSQL（本番のスナップショットから復元。`staging_snapshot_identifier` を外すと削除）
+- アプリの RDS for PostgreSQL（`db_snapshot_identifier` のスナップショットから復元。`database` が `staging` なら検証用、`production` なら削除保護とバックアップ付きの本番用）
 
 既存の VPC、サブネット、本番の RDS は作らずに、ID を変数で受け取ります。
 タスク定義のリビジョンとサービスのタスク数は、Terraform ではなくデプロイのワークフローと手作業で変えます。
@@ -83,14 +83,14 @@ terraform output -json github_variables | jq -r 'to_entries[] | [.key, .value] |
 aws ecs update-service --cluster tracker --service tracker --desired-count 0
 ```
 
-そのあと `terraform.tfvars` の `staging_snapshot_identifier` を消して `terraform apply` すると、
+そのあと `terraform.tfvars` の `db_snapshot_identifier` を消して `terraform apply` すると、
 検証用の DB とそのシークレットが削除されます。
 
 ## 本番の切り替えのとき
 
 `terraform.tfvars` を次のように変えて `terraform apply` し、GitHub の変数を登録し直します。
 
-- `database = "production"` と `production_db_host`・`production_db_secret_arn`・`production_db_security_group_id`
+- `database = "production"`、`db_snapshot_identifier` に旧 tracker を止めてから取った本番のスナップショット、`db_instance_class` に旧 RDS と同じクラス。新しい DB（`tracker-production`）が作られ、旧 RDS には触らない。旧 RDS は問題が無いのを確かめてから手で消す
 - `app_host = "tracker.rtain.jp"`、`paypal_test = false`、`email_url` に本番の SMTP
 - ホスト名が変わると証明書が作り直しになるので、検証のときと同じく、先に `-target=aws_acm_certificate.app` で証明書を作り、検証用の CNAME を XServer に追加してから全体を apply する
 - 最後に、XServer の `tracker.rtain.jp` のレコードを、今の EC2 の IP（A レコード）から ALB の DNS 名への CNAME に置き換える
