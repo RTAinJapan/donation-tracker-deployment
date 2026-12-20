@@ -12,7 +12,7 @@ ALB ── HTTP → HTTPS へリダイレクト
    ▼
 ECS Fargate タスク（app）: uvicorn（ASGI）で HTTP と /ws/ を1プロセスで受ける。静的ファイルは WhiteNoise
    ├ RDS for PostgreSQL
-   └ ElastiCache Serverless（Valkey）… Channels のレイヤー
+   └ ElastiCache for Valkey（ノード1台、TLS）… Channels のレイヤー
 ```
 
 ## サブモジュールを取得する
@@ -52,7 +52,7 @@ docker build -t tracker-app .
 | `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` | Aurora のエンドポイント / `5432` / `tracker` | |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | （Secrets Manager） | RDS のシークレットの `username` / `password` キーを割り当てる |
 | `POSTGRES_SSLMODE` | `require` | |
-| `REDIS_URL` | `rediss://<エンドポイント>:6379` | Valkey Serverless は TLS 必須。空ならプロセス内のレイヤー（1プロセスのみ） |
+| `REDIS_URL` | `rediss://<エンドポイント>:6379` | ElastiCache は TLS を有効にしている。空ならプロセス内のレイヤー（1プロセスのみ） |
 | `EMAIL_URL` | `smtp+tls://user:pass@host:587` | post_office が使う送信先 |
 | `DEFAULT_FROM_EMAIL` | | |
 | `PAYPAL_TEST` | `false` | |

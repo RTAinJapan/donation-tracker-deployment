@@ -54,19 +54,27 @@ resource "aws_vpc_security_group_ingress_rule" "valkey_from_app" {
   to_port                      = 6379
 }
 
-resource "aws_elasticache_serverless_cache" "valkey" {
-  name                 = var.name
-  engine               = "valkey"
-  major_engine_version = "8"
-  subnet_ids           = var.private_subnet_ids
-  security_group_ids   = [aws_security_group.valkey.id]
+# Serverless（クラスターモード）は使わない。channels-redis の Lua スクリプトが
+# キーを ARGV で渡すため、Serverless では受信のたびにエラーになり WebSocket が切れる。
+resource "aws_elasticache_subnet_group" "valkey" {
+  name       = "${var.name}-valkey"
+  subnet_ids = var.private_subnet_ids
+}
 
-  cache_usage_limits {
-    data_storage {
-      maximum = 1
-      unit    = "GB"
-    }
-  }
+resource "aws_elasticache_replication_group" "valkey" {
+  replication_group_id       = var.name
+  description                = "donation tracker Channels layer"
+  engine                     = "valkey"
+  engine_version             = "8.0"
+  parameter_group_name       = "default.valkey8"
+  node_type                  = var.valkey_node_type
+  num_cache_clusters         = 1
+  port                       = 6379
+  subnet_group_name          = aws_elasticache_subnet_group.valkey.name
+  security_group_ids         = [aws_security_group.valkey.id]
+  transit_encryption_enabled = true
+  at_rest_encryption_enabled = true
+  apply_immediately          = true
 }
 
 # ---- 本番の RDS にタスクから入れるようにする（切り替えのとき）----

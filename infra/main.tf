@@ -7,7 +7,7 @@ locals {
   db_host       = var.database == "staging" ? one(aws_db_instance.staging[*].address) : var.production_db_host
   db_secret_arn = var.database == "staging" ? one(aws_secretsmanager_secret.staging_db[*].arn) : var.production_db_secret_arn
 
-  redis_url = "rediss://${aws_elasticache_serverless_cache.valkey.endpoint[0].address}:${aws_elasticache_serverless_cache.valkey.endpoint[0].port}"
+  redis_url = "rediss://${aws_elasticache_replication_group.valkey.primary_endpoint_address}:6379"
 }
 
 check "database_settings" {

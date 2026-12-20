@@ -145,3 +145,9 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "valkey_node_type" {
+  description = "Channels 用 Valkey のノードタイプ"
+  type        = string
+  default     = "cache.t4g.micro"
+}

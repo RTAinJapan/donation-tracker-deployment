@@ -3,7 +3,7 @@
 AWS の環境を Terraform で作ります。作るものは次のとおりです。
 
 - ECR リポジトリ、CloudWatch Logs のロググループ、ECS クラスターとサービス（タスク数 0 で作る）
-- タスク用のセキュリティグループ（受信ルールなし）、Valkey（ElastiCache Serverless）
+- タスク用のセキュリティグループ（受信ルールなし）、Valkey（ElastiCache、ノード1台。Serverless は channels-redis の Lua スクリプトを受け付けないため使わない）
 - Secrets Manager の `tracker/app`（`DJANGO_SECRET_KEY` は自動生成）
 - IAM ロール 3 つ（タスク実行、タスク、GitHub Actions 用の OIDC）
 - ALB（HTTPS と、HTTP からのリダイレクト）、ACM の証明書
