@@ -1,0 +1,38 @@
+# テスト環境用。cp test.tfvars.example test.tfvars して値を入れる（test.tfvars はコミットしない）
+# ./test-env.sh が -var-file=test.tfvars で渡す。
+# 本番の terraform.tfvars も自動で読まれるので、そこに書いてある変数はすべてここでも指定する
+# （足りないと ./test-env.sh が止める）
+
+# リソース名の接頭辞。本番（tracker）と重ならないようにする
+name = "tracker-test"
+
+# ネットワークは本番と同じ VPC・ルートテーブル・プライベートサブネットを使う
+vpc_id = "vpc-xxxxxxxx"
+# タスク専用のパブリックサブネットは本番（10.0.10.0/24, 10.0.11.0/24）と別の空いている CIDR にする
+app_subnets = {
+  "ap-northeast-1a" = "10.0.12.0/24"
+  "ap-northeast-1c" = "10.0.13.0/24"
+}
+internet_route_table_id = "rtb-05d289c1614606383"
+private_subnet_ids      = ["subnet-cccccccc", "subnet-dddddddd"]
+
+app_host           = "tracker-test.rtain.jp"
+paypal_test        = true # PayPal はサンドボックス
+default_from_email = "noreply@rtain.jp"
+
+# GitHub Actions はリポジトリの test 環境から入れるようにする。
+# OIDC プロバイダーは本番の Terraform が作ったものをそのまま使う
+github_environment          = "test"
+create_github_oidc_provider = false
+
+# DB は本番（tracker-production）のスナップショットから復元する。削除保護・バックアップなし
+database                    = "staging"
+db_snapshot_identifier      = "tracker-test-seed-20261221"
+db_instance_class           = "db.t4g.micro"
+db_subnet_group_name        = "default-vpc-xxxxxxxx"
+db_admin_security_group_ids = ["sg-bastion"]
+
+# 小さめでよい
+task_cpu         = 512
+task_memory      = 1024
+valkey_node_type = "cache.t4g.micro"

@@ -32,6 +32,7 @@ resource "aws_ecs_cluster" "this" {
 # 以降のリビジョンはワークフローが登録するので、Terraform はサービスのタスク定義を追いかけない
 locals {
   task_definition = jsondecode(templatefile("${path.module}/../ecs/task-definition.json", {
+    APP_NAME           = var.name
     AWS_ACCOUNT_ID     = local.account_id
     AWS_REGION         = var.aws_region
     APP_HOST           = var.app_host

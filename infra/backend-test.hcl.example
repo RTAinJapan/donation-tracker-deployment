@@ -1,0 +1,6 @@
+# テスト環境用。cp backend-test.hcl.example backend-test.hcl して使う（./test-env.sh init が読む）
+# key を本番（backend.hcl）と変えて、テスト環境の state を別のファイルにする
+bucket       = "rtainjapan-terraform-state"
+key          = "donation-tracker/test.tfstate"
+region       = "ap-northeast-1"
+use_lockfile = true

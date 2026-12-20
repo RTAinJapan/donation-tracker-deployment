@@ -1,6 +1,6 @@
 # サービス用のタスク定義から、manage.py を1回だけ実行するためのタスク定義を作る。
 # ヘルスチェックとポートを外し、コマンドを migrate にする（ALB にはつながない）
-.family = "tracker-manage"
+.family += "-manage"
 | .containerDefinitions |= (
     map(select(.name == "app"))
     | map(

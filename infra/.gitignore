@@ -3,3 +3,6 @@
 *.tfstate.*
 terraform.tfvars
 backend.hcl
+.terraform-test/
+test.tfvars
+backend-test.hcl

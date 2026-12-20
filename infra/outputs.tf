@@ -1,6 +1,7 @@
-# GitHub の production 環境に登録する変数。README の手順で gh コマンドからまとめて登録できる
+# GitHub の環境（production / test）に登録する変数。README の手順で gh コマンドからまとめて登録できる
 output "github_variables" {
   value = {
+    APP_NAME            = var.name
     AWS_REGION          = var.aws_region
     AWS_ACCOUNT_ID      = local.account_id
     AWS_DEPLOY_ROLE_ARN = aws_iam_role.github_deploy.arn
