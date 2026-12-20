@@ -145,14 +145,3 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
-
-# ---- Cloudflare ----
-
-variable "cloudflare_account_id" {
-  type = string
-}
-
-variable "cloudflare_zone_id" {
-  description = "rtain.jp のゾーン ID"
-  type        = string
-}

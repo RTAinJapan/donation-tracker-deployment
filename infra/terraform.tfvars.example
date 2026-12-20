@@ -28,6 +28,3 @@ db_admin_security_group_ids = ["sg-bastion"]
 # production_db_host              = "xxx.xxxx.ap-northeast-1.rds.amazonaws.com"
 # production_db_secret_arn        = "arn:aws:secretsmanager:ap-northeast-1:123456789012:secret:tracker/production-db-xxxxxx"
 # production_db_security_group_id = "sg-xxxxxxxx"
-
-cloudflare_account_id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-cloudflare_zone_id    = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

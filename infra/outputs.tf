@@ -19,6 +19,23 @@ output "github_variables" {
   }
 }
 
+# XServer の DNS に追加するレコード
+output "dns_records" {
+  description = "XServer の DNS に追加する CNAME。1 つ目は証明書の検証用、2 つ目はサイト本体"
+  value = concat(
+    [for o in aws_acm_certificate.app.domain_validation_options : {
+      name  = o.resource_record_name
+      type  = o.resource_record_type
+      value = o.resource_record_value
+    }],
+    [{
+      name  = "${var.app_host}."
+      type  = "CNAME"
+      value = "${aws_lb.app.dns_name}."
+    }],
+  )
+}
+
 output "staging_db_endpoint" {
   description = "fixes.sql を流す先（検証用の DB）"
   value       = one(aws_db_instance.staging[*].address)

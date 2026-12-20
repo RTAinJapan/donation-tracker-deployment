@@ -36,7 +36,8 @@ ENV PYTHONUNBUFFERED=1 \
     PATH=/venv/bin:$PATH \
     DJANGO_SETTINGS_MODULE=tracker_deployment.settings \
     PORT=8000 \
-    WEB_CONCURRENCY=2
+    WEB_CONCURRENCY=2 \
+    FORWARDED_ALLOW_IPS=127.0.0.1
 
 RUN useradd --system --uid 1000 --home /app tracker
 
@@ -56,5 +57,6 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/healthz', timeout=4)"]
 
 # HTTP も WebSocket（/ws/）も、この1プロセス（ASGI）で受ける。
-# cloudflared は同じタスク内の 127.0.0.1 から来るので、そこからの X-Forwarded-* だけを信頼する
-CMD ["sh", "-c", "exec uvicorn tracker_deployment.asgi:application --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header"]
+# X-Forwarded-* を信頼する送信元は FORWARDED_ALLOW_IPS（uvicorn が読む）。ECS ではタスクに
+# ALB からしか届かないので、タスク定義で "*" にしている
+CMD ["sh", "-c", "exec uvicorn tracker_deployment.asgi:application --host 0.0.0.0 --port ${PORT} --proxy-headers --no-server-header"]

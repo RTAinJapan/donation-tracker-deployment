@@ -15,6 +15,5 @@ resource "aws_secretsmanager_secret_version" "app" {
   secret_string = jsonencode({
     DJANGO_SECRET_KEY = random_password.django_secret_key.result
     EMAIL_URL         = var.email_url
-    TUNNEL_TOKEN      = data.cloudflare_zero_trust_tunnel_cloudflared_token.tracker.token
   })
 }

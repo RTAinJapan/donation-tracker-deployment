@@ -90,11 +90,20 @@ resource "aws_ecs_service" "app" {
     rollback = true
   }
 
+  load_balancer {
+    target_group_arn = aws_lb_target_group.app.arn
+    container_name   = "app"
+    container_port   = 8000
+  }
+  health_check_grace_period_seconds = 60
+
   network_configuration {
     subnets          = local.app_subnet_ids
     security_groups  = [aws_security_group.app.id]
     assign_public_ip = true
   }
+
+  depends_on = [aws_lb_listener.https]
 
   lifecycle {
     # タスク定義はワークフローが、タスク数は手作業（大会期間のスケールなど）が変える

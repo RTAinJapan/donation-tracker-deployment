@@ -1,12 +1,13 @@
 # infra（Terraform）
 
-AWS と Cloudflare の環境を Terraform で作ります。作るものは次のとおりです。
+AWS の環境を Terraform で作ります。作るものは次のとおりです。
 
 - ECR リポジトリ、CloudWatch Logs のロググループ、ECS クラスターとサービス（タスク数 0 で作る）
 - タスク用のセキュリティグループ（受信ルールなし）、Valkey（ElastiCache Serverless）
-- Secrets Manager の `tracker/app`（`DJANGO_SECRET_KEY` は自動生成、`TUNNEL_TOKEN` は Cloudflare から取得）
+- Secrets Manager の `tracker/app`（`DJANGO_SECRET_KEY` は自動生成）
 - IAM ロール 3 つ（タスク実行、タスク、GitHub Actions 用の OIDC）
-- Cloudflare Tunnel、そのホスト名の設定、DNS レコード
+- ALB（HTTPS と、HTTP からのリダイレクト）、ACM の証明書
+- タスク専用のパブリックサブネット（既存の IGW 向けルートテーブルに関連付け）
 - 検証用の RDS for PostgreSQL（本番のスナップショットから復元。`staging_snapshot_identifier` を外すと削除）
 
 既存の VPC、サブネット、本番の RDS は作らずに、ID を変数で受け取ります。
@@ -16,9 +17,7 @@ AWS と Cloudflare の環境を Terraform で作ります。作るものは次�
 
 - Terraform 1.10 以上、AWS CLI、`jq`、`gh`（GitHub CLI）
 - AWS の管理者権限の認証情報
-- Cloudflare の API トークン（環境変数 `CLOUDFLARE_API_TOKEN`）。権限は次の 2 つ
-  - Account → Cloudflare Tunnel → Edit
-  - Zone → DNS → Edit（`rtain.jp`）
+- `rtain.jp` の DNS（XServer）にレコードを追加できること
 
 ## 最初に 1 回だけ: state 用のバケット
 
@@ -41,9 +40,22 @@ cd infra
 cp backend.hcl.example backend.hcl
 cp terraform.tfvars.example terraform.tfvars   # 値を埋める
 terraform init -backend-config=backend.hcl
+
+# 1. 先に証明書だけ作り、検証用の CNAME を出す
+terraform apply -target=aws_acm_certificate.app
+terraform output -json dns_records
+```
+
+`dns_records` の 1 つ目（`_xxxx.tracker-next.rtain.jp` のような名前）を、XServer の DNS 設定に CNAME として追加します。
+数分〜数十分で ACM の証明書が「発行済み」になります。
+
+```sh
+# 2. 残りを全部作る（証明書の発行を待ってから ALB のリスナーを作る）
 terraform plan
 terraform apply
 ```
+
+最後に、`dns_records` の 2 つ目（`tracker-next.rtain.jp` → ALB の DNS 名）を XServer に CNAME として追加すると、サイトが開けるようになります。
 
 ### GitHub の変数を登録する
 
@@ -80,14 +92,5 @@ aws ecs update-service --cluster tracker --service tracker --desired-count 0
 
 - `database = "production"` と `production_db_host`・`production_db_secret_arn`・`production_db_security_group_id`
 - `app_host = "tracker.rtain.jp"`、`paypal_test = false`、`email_url` に本番の SMTP
-- **先に** Cloudflare のダッシュボードで、今の `tracker.rtain.jp` のレコード（EC2 向け）を削除しておく
-  （残っていると、Terraform が同じ名前のレコードを作れずに失敗します）
-
-## Terraform の外で行う Cloudflare の設定
-
-ゾーン全体に関わる設定なので、既存の設定を上書きしないよう手で確認します。
-
-- SSL/TLS → Edge Certificates で「Always Use HTTPS」をオンにする（HTTPS へのリダイレクトは Cloudflare に任せている）
-- **PayPal IPN**: Bot Fight Mode などのボット対策が、PayPal からの `/ipn/` への POST を弾くことがあります。
-  検証のときに Security → Events でブロックされていないかを確認し、弾かれていれば除外の設定をします。
-  これを忘れると、寄付が「入金済み」にならなくなります。
+- ホスト名が変わると証明書が作り直しになるので、検証のときと同じく、先に `-target=aws_acm_certificate.app` で証明書を作り、検証用の CNAME を XServer に追加してから全体を apply する
+- 最後に、XServer の `tracker.rtain.jp` のレコードを、今の EC2 の IP（A レコード）から ALB の DNS 名への CNAME に置き換える

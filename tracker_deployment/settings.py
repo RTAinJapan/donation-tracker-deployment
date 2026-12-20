@@ -64,7 +64,7 @@ ROOT_URLCONF = 'tracker_deployment.urls'
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 SILENCED_SYSTEM_CHECKS = [
-    # HTTPS へのリダイレクトと HSTS は Cloudflare 側で行う
+    # HTTPS へのリダイレクトは ALB で行う。HSTS は動作確認が済んでから有効にする
     'security.W004',
     'security.W008',
     # 賞品画像の保存先（STORAGES['prizes']）は未設定。default を使う
@@ -181,8 +181,8 @@ EMAIL_USE_SSL = _email.get('EMAIL_USE_SSL', False)
 DEFAULT_FROM_EMAIL = env.str('DEFAULT_FROM_EMAIL', default='webmaster@localhost')
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
-# ---- Cloudflare Tunnel 越しの HTTPS ----
-# TLS は Cloudflare で終端し、cloudflared から平文で届く。
+# ---- ALB 越しの HTTPS ----
+# TLS は ALB で終端し、タスクには平文の HTTP で届く。
 # スキームとクライアント IP は uvicorn の --proxy-headers が X-Forwarded-* から設定する
 
 if not DEBUG:

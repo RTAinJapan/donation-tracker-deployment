@@ -25,7 +25,8 @@
         { "name": "REDIS_URL", "value": "${REDIS_URL}" },
         { "name": "DEFAULT_FROM_EMAIL", "value": "${DEFAULT_FROM_EMAIL}" },
         { "name": "PAYPAL_TEST", "value": "${PAYPAL_TEST}" },
-        { "name": "WEB_CONCURRENCY", "value": "2" }
+        { "name": "WEB_CONCURRENCY", "value": "2" },
+        { "name": "FORWARDED_ALLOW_IPS", "value": "*" }
       ],
       "secrets": [
         { "name": "DJANGO_SECRET_KEY", "valueFrom": "${APP_SECRET_ARN}:DJANGO_SECRET_KEY::" },
@@ -51,25 +52,6 @@
           "awslogs-group": "/ecs/tracker",
           "awslogs-region": "${AWS_REGION}",
           "awslogs-stream-prefix": "app"
-        }
-      }
-    },
-    {
-      "name": "cloudflared",
-      "image": "cloudflare/cloudflared:2026.12.2",
-      "essential": true,
-      "command": ["tunnel", "--no-autoupdate", "--grace-period", "20s", "run"],
-      "dependsOn": [{ "containerName": "app", "condition": "HEALTHY" }],
-      "stopTimeout": 30,
-      "secrets": [
-        { "name": "TUNNEL_TOKEN", "valueFrom": "${APP_SECRET_ARN}:TUNNEL_TOKEN::" }
-      ],
-      "logConfiguration": {
-        "logDriver": "awslogs",
-        "options": {
-          "awslogs-group": "/ecs/tracker",
-          "awslogs-region": "${AWS_REGION}",
-          "awslogs-stream-prefix": "cloudflared"
         }
       }
     }

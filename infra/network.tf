@@ -1,5 +1,5 @@
 # ---- Fargate のタスク専用のパブリックサブネット ----
-# タスクにパブリック IP を付け、NAT を使わずに ECR と Cloudflare へ出る
+# タスクにパブリック IP を付け、NAT を使わずに ECR などへ出る
 
 resource "aws_subnet" "app" {
   for_each = var.app_subnets
@@ -25,10 +25,10 @@ locals {
   app_subnet_ids = [for s in aws_subnet.app : s.id]
 }
 
-# タスク用。受信ルールは無し（cloudflared から外向きに接続するだけ）
+# タスク用。受信は ALB からの 8000 番だけ（alb.tf）
 resource "aws_security_group" "app" {
   name        = "${var.name}-app"
-  description = "donation tracker ECS tasks (no inbound)"
+  description = "donation tracker ECS tasks"
   vpc_id      = var.vpc_id
 }
 

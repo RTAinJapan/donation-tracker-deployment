@@ -6,10 +6,6 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.75"
     }
-    cloudflare = {
-      source  = "cloudflare/cloudflare"
-      version = "~> 5.30"
-    }
     random = {
       source  = "hashicorp/random"
       version = "~> 3.9"
@@ -30,6 +26,3 @@ provider "aws" {
     }
   }
 }
-
-# API トークンは環境変数 CLOUDFLARE_API_TOKEN で渡す
-provider "cloudflare" {}

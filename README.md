@@ -1,17 +1,18 @@
 # donation-tracker-deployment
 
 RTAinJapan の Donation Tracker を、コンテナとして動かすためのリポジトリです。
-本番は ECS Fargate で動かし、Cloudflare Tunnel（cloudflared のサイドカー）から公開します。
+本番は ECS Fargate で動かし、ALB（HTTPS）から公開します。
 
 ```
-Cloudflare（tracker.rtain.jp）
-   │ Tunnel
+tracker.rtain.jp（XServer の DNS で ALB に CNAME）
+   │ HTTPS（ACM の証明書）
    ▼
-ECS Fargate タスク
- ├ app        : このイメージ。uvicorn（ASGI）で HTTP と /ws/ を1プロセスで受ける。静的ファイルは WhiteNoise
- └ cloudflared: localhost:8000 へ転送
-     ├ Aurora PostgreSQL
-     └ ElastiCache Serverless（Valkey）… Channels のレイヤー
+ALB ── HTTP → HTTPS へリダイレクト
+   │ HTTP :8000
+   ▼
+ECS Fargate タスク（app）: uvicorn（ASGI）で HTTP と /ws/ を1プロセスで受ける。静的ファイルは WhiteNoise
+   ├ RDS for PostgreSQL
+   └ ElastiCache Serverless（Valkey）… Channels のレイヤー
 ```
 
 ## サブモジュールを取得する
@@ -59,14 +60,13 @@ docker build -t tracker-app .
 | `TRACKER_SWEEPSTAKES_URL` | | 賞品を扱うなら必須 |
 | `LOG_LEVEL` | `INFO` | |
 
-## Cloudflare Tunnel 越しの HTTPS
+## ALB 越しの HTTPS
 
-TLS は Cloudflare で終端し、cloudflared から平文の HTTP で届きます。
-uvicorn は `--proxy-headers --forwarded-allow-ips 127.0.0.1` で起動しているので、
-同じタスクの cloudflared から来た `X-Forwarded-Proto` と `X-Forwarded-For` だけを信頼し、
-スキーム（https）とクライアントの IP を設定します。PayPal の署名がクライアントの IP を使うので、ここは大事です。
-
-HTTPS へのリダイレクトと HSTS は Cloudflare 側（Always Use HTTPS）で行います。
+TLS は ALB で終端し、タスクには平文の HTTP で届きます。
+uvicorn は `--proxy-headers` で起動し、`FORWARDED_ALLOW_IPS` に入っている送信元からの
+`X-Forwarded-Proto` と `X-Forwarded-For` を信頼して、スキーム（https）とクライアントの IP を設定します。
+既定は `127.0.0.1` で、ECS のタスク定義では `*` にしています（タスクのセキュリティグループが ALB からの通信しか通さないため）。
+PayPal の署名がクライアントの IP を使うので、ここは大事です。
 
 ## migrate などの管理コマンド
 
@@ -76,13 +76,13 @@ HTTPS へのリダイレクトと HSTS は Cloudflare 側（Always Use HTTPS）�
 docker run --rm --env-file .env tracker-app python manage.py migrate --noinput
 ```
 
-本番では、cloudflared を含まない manage 用のタスク定義（`tracker-manage`）で `aws ecs run-task` します。
+本番では、ALB につながない manage 用のタスク定義（`tracker-manage`）で `aws ecs run-task` します。
 
 ## 本番へのデプロイ
 
 `.github/workflows/deploy.yml`（手動実行）で、ビルド → ECR → `migrate` → ECS サービスの更新まで行います。
 タスク定義は `ecs/task-definition.json` にあり、manage 用（app だけ）はワークフローの中でここから作ります。
-AWS と Cloudflare の環境は [infra/](infra/README.md) の Terraform で作ります。
+AWS の環境は [infra/](infra/README.md) の Terraform で作ります。
 
 ## ローカルで動かす
 

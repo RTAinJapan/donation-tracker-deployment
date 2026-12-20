@@ -54,7 +54,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       # ecs/task-definition.json の ${...} を GitHub の変数で埋め、
-      # そこから manage 用（app だけ、cloudflared なし）のタスク定義を作る
+      # そこから manage 用（ヘルスチェックとポートなし）のタスク定義を作る
       - name: Prepare task definitions
         env:
           APP_HOST: ${{ vars.APP_HOST }}
