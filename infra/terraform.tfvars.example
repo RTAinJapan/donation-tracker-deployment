@@ -9,7 +9,7 @@ app_subnets = {
 }
 # インターネットゲートウェイ向けの既存のルートテーブル
 internet_route_table_id = "rtb-xxxxxxxx"
-# Valkey を置く既存のプライベートサブネット（Aurora と同じもの）
+# Valkey を置く既存のプライベートサブネット（本番の RDS と同じもの）
 private_subnet_ids = ["subnet-cccccccc", "subnet-dddddddd"]
 
 app_host           = "tracker-next.rtain.jp"
@@ -25,8 +25,8 @@ db_admin_security_group_ids = ["sg-bastion"]
 
 # 切り替えのときに使う
 # database                        = "production"
-# production_db_host              = "xxx.cluster-xxxx.ap-northeast-1.rds.amazonaws.com"
-# production_db_secret_arn        = "arn:aws:secretsmanager:ap-northeast-1:123456789012:secret:rds!cluster-xxxx"
+# production_db_host              = "xxx.xxxx.ap-northeast-1.rds.amazonaws.com"
+# production_db_secret_arn        = "arn:aws:secretsmanager:ap-northeast-1:123456789012:secret:tracker/production-db-xxxxxx"
 # production_db_security_group_id = "sg-xxxxxxxx"
 
 cloudflare_account_id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

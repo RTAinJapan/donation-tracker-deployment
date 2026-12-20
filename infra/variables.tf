@@ -34,7 +34,7 @@ variable "internet_route_table_id" {
 }
 
 variable "private_subnet_ids" {
-  description = "Valkey を置くプライベートサブネット（異なる AZ に 2 つ以上）。Aurora と同じものでよい"
+  description = "Valkey を置くプライベートサブネット（異なる AZ に 2 つ以上）。本番の RDS と同じものでよい"
   type        = list(string)
 }
 
@@ -76,8 +76,8 @@ variable "task_memory" {
 
 variable "database" {
   description = <<-EOT
-    アプリがつなぐ DB。"staging" なら下の staging_snapshot_identifier から復元した検証用クラスター、
-    "production" なら production_db_* で指定した本番の Aurora
+    アプリがつなぐ DB。"staging" なら下の staging_snapshot_identifier から復元した検証用の DB、
+    "production" なら production_db_* で指定した本番の RDS
   EOT
   type        = string
   default     = "staging"
@@ -89,18 +89,18 @@ variable "database" {
 }
 
 variable "staging_snapshot_identifier" {
-  description = "検証用クラスターの復元元にする、本番 Aurora のスナップショット。null にすると検証用クラスターを削除する"
+  description = "検証用の DB の復元元にする、本番 RDS のスナップショット。null にすると検証用の DB を削除する"
   type        = string
   default     = null
 }
 
 variable "staging_instance_class" {
   type    = string
-  default = "db.t4g.medium"
+  default = "db.t4g.micro"
 }
 
 variable "db_subnet_group_name" {
-  description = "本番の Aurora と同じ DB サブネットグループ"
+  description = "本番の RDS と同じ DB サブネットグループ"
   type        = string
 }
 
@@ -111,19 +111,19 @@ variable "db_admin_security_group_ids" {
 }
 
 variable "production_db_host" {
-  description = "本番の Aurora のクラスターエンドポイント（database = production のとき）"
+  description = "本番の RDS のエンドポイント（ホスト名のみ。database = production のとき）"
   type        = string
   default     = null
 }
 
 variable "production_db_secret_arn" {
-  description = "本番の Aurora の username / password が入ったシークレットの ARN（database = production のとき）"
+  description = "本番の RDS の username / password が入ったシークレットの ARN（database = production のとき）"
   type        = string
   default     = null
 }
 
 variable "production_db_security_group_id" {
-  description = "本番の Aurora の SG。指定すると、タスクからの 5432 を許可するルールを足す"
+  description = "本番の RDS の SG。指定すると、タスクからの 5432 を許可するルールを足す"
   type        = string
   default     = null
 }

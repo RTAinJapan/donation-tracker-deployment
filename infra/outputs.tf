@@ -20,12 +20,12 @@ output "github_variables" {
 }
 
 output "staging_db_endpoint" {
-  description = "fixes.sql を流す先（検証用クラスター）"
-  value       = one(aws_rds_cluster.staging[*].endpoint)
+  description = "fixes.sql を流す先（検証用の DB）"
+  value       = one(aws_db_instance.staging[*].address)
 }
 
 output "staging_db_username" {
-  value = one(aws_rds_cluster.staging[*].master_username)
+  value = one(aws_db_instance.staging[*].username)
 }
 
 output "staging_db_password" {

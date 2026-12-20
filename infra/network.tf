@@ -69,7 +69,7 @@ resource "aws_elasticache_serverless_cache" "valkey" {
   }
 }
 
-# ---- 本番の Aurora にタスクから入れるようにする（切り替えのとき）----
+# ---- 本番の RDS にタスクから入れるようにする（切り替えのとき）----
 
 resource "aws_vpc_security_group_ingress_rule" "production_db_from_app" {
   count = var.production_db_security_group_id != null ? 1 : 0

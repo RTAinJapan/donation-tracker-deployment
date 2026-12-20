@@ -1,4 +1,4 @@
-# 検証用の Aurora。本番のスナップショットから復元する。
+# 検証用の RDS for PostgreSQL。本番のスナップショットから復元する。
 # staging_snapshot_identifier を null に戻すと削除される（最終スナップショットは取らない）
 
 resource "random_password" "staging_db" {
@@ -7,15 +7,15 @@ resource "random_password" "staging_db" {
   special = false
 }
 
-data "aws_db_cluster_snapshot" "staging_source" {
-  count                          = local.staging ? 1 : 0
-  db_cluster_snapshot_identifier = var.staging_snapshot_identifier
+data "aws_db_snapshot" "staging_source" {
+  count                  = local.staging ? 1 : 0
+  db_snapshot_identifier = var.staging_snapshot_identifier
 }
 
 resource "aws_security_group" "staging_db" {
   count       = local.staging ? 1 : 0
   name        = "${var.name}-staging-db"
-  description = "donation tracker staging Aurora"
+  description = "donation tracker staging RDS"
   vpc_id      = var.vpc_id
 }
 
@@ -29,35 +29,28 @@ resource "aws_vpc_security_group_ingress_rule" "staging_db" {
   to_port                      = 5432
 }
 
-resource "aws_rds_cluster" "staging" {
+resource "aws_db_instance" "staging" {
   count = local.staging ? 1 : 0
 
-  cluster_identifier     = "${var.name}-staging"
+  identifier             = "${var.name}-staging"
   snapshot_identifier    = var.staging_snapshot_identifier
-  engine                 = data.aws_db_cluster_snapshot.staging_source[0].engine
-  engine_version         = data.aws_db_cluster_snapshot.staging_source[0].engine_version
+  engine                 = data.aws_db_snapshot.staging_source[0].engine
+  engine_version         = data.aws_db_snapshot.staging_source[0].engine_version
+  instance_class         = var.staging_instance_class
   db_subnet_group_name   = var.db_subnet_group_name
   vpc_security_group_ids = [aws_security_group.staging_db[0].id]
+  publicly_accessible    = false
+  multi_az               = false
   # 本番と同じパスワードを使い回さないよう、復元後に変更する
-  master_password     = random_password.staging_db[0].result
-  skip_final_snapshot = true
-  apply_immediately   = true
+  password                = random_password.staging_db[0].result
+  backup_retention_period = 0
+  skip_final_snapshot     = true
+  deletion_protection     = false
+  apply_immediately       = true
 
   lifecycle {
     ignore_changes = [snapshot_identifier]
   }
-}
-
-resource "aws_rds_cluster_instance" "staging" {
-  count = local.staging ? 1 : 0
-
-  identifier          = "${var.name}-staging-1"
-  cluster_identifier  = aws_rds_cluster.staging[0].id
-  engine              = aws_rds_cluster.staging[0].engine
-  engine_version      = aws_rds_cluster.staging[0].engine_version
-  instance_class      = var.staging_instance_class
-  publicly_accessible = false
-  apply_immediately   = true
 }
 
 resource "aws_secretsmanager_secret" "staging_db" {
@@ -70,7 +63,7 @@ resource "aws_secretsmanager_secret_version" "staging_db" {
   count     = local.staging ? 1 : 0
   secret_id = aws_secretsmanager_secret.staging_db[0].id
   secret_string = jsonencode({
-    username = aws_rds_cluster.staging[0].master_username
+    username = aws_db_instance.staging[0].username
     password = random_password.staging_db[0].result
   })
 }

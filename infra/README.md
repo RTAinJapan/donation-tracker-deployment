@@ -7,9 +7,9 @@ AWS と Cloudflare の環境を Terraform で作ります。作るものは次�
 - Secrets Manager の `tracker/app`（`DJANGO_SECRET_KEY` は自動生成、`TUNNEL_TOKEN` は Cloudflare から取得）
 - IAM ロール 3 つ（タスク実行、タスク、GitHub Actions 用の OIDC）
 - Cloudflare Tunnel、そのホスト名の設定、DNS レコード
-- 検証用の Aurora（本番のスナップショットから復元。`staging_snapshot_identifier` を外すと削除）
+- 検証用の RDS for PostgreSQL（本番のスナップショットから復元。`staging_snapshot_identifier` を外すと削除）
 
-既存の VPC、サブネット、本番の Aurora は作らずに、ID を変数で受け取ります。
+既存の VPC、サブネット、本番の RDS は作らずに、ID を変数で受け取ります。
 タスク定義のリビジョンとサービスのタスク数は、Terraform ではなくデプロイのワークフローと手作業で変えます。
 
 ## 必要なもの
@@ -72,7 +72,7 @@ aws ecs update-service --cluster tracker --service tracker --desired-count 0
 ```
 
 そのあと `terraform.tfvars` の `staging_snapshot_identifier` を消して `terraform apply` すると、
-検証用のクラスターとそのシークレットが削除されます。
+検証用の DB とそのシークレットが削除されます。
 
 ## 本番の切り替えのとき
 
