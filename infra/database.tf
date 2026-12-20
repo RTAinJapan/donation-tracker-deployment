@@ -7,7 +7,10 @@
 # 指定し、database = "production" にして apply する。旧 RDS には触らないので、
 # 戻すときは旧 tracker を起動し直すだけでよい。
 #
-# db_snapshot_identifier は、作ったあとに変えても DB は作り直されない（ignore_changes）。
+# database か db_snapshot_identifier を変えると、DB は消してスナップショットから作り直す
+# （terraform_data.db_source 経由）。AWS プロバイダーは identifier の変更を「名前の変更」として
+# 扱うので、これが無いと検証用の DB の名前を変えただけのものが本番になってしまう。
+# 本番は削除保護があるので、うっかり変えても作り直しはエラーで止まる。
 # null にすると DB を削除する（検証用の片付け用。本番は削除保護で止まる）。
 
 locals {
@@ -23,6 +26,15 @@ resource "random_password" "db" {
 data "aws_db_snapshot" "source" {
   count                  = local.db_enabled ? 1 : 0
   db_snapshot_identifier = var.db_snapshot_identifier
+}
+
+# DB の「中身の出どころ」。これが変わったら DB を作り直す
+resource "terraform_data" "db_source" {
+  count = local.db_enabled ? 1 : 0
+  input = {
+    database = var.database
+    snapshot = var.db_snapshot_identifier
+  }
 }
 
 resource "aws_security_group" "db" {
@@ -71,7 +83,9 @@ resource "aws_db_instance" "app" {
   apply_immediately         = true
 
   lifecycle {
-    ignore_changes = [snapshot_identifier]
+    # スナップショットの指定が変わったときの作り直しは replace_triggered_by で行う
+    ignore_changes       = [snapshot_identifier]
+    replace_triggered_by = [terraform_data.db_source[0]]
   }
 }
 
