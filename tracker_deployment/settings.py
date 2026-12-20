@@ -210,5 +210,3 @@ TRACKER_PRIVACY_POLICY_URL = env.str(
 )
 TRACKER_SWEEPSTAKES_URL = env.str('TRACKER_SWEEPSTAKES_URL', default='')
 TRACKER_LOGO = env.str('TRACKER_LOGO', default='')
-# 寄付フォームの「受取先からのメールを受け取る」欄。出したいときは環境変数で True にする
-TRACKER_DONATION_EMAIL_OPTIN = env.bool('TRACKER_DONATION_EMAIL_OPTIN', default=False)
