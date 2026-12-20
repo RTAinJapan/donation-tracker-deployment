@@ -26,8 +26,12 @@ COPY --from=frontend /src/setup.py /src/pyproject.toml /src/MANIFEST.in /src/REA
 COPY --from=frontend /src/tracker ./tracker
 RUN pip install /tmp/donation-tracker
 # 翻訳（.po → .mo）をコンパイルする。tracker の依存に入っている Babel を使うので gettext は不要
-RUN pybabel compile --domain django \
-    --directory "$(python -c 'import pathlib, tracker; print(pathlib.Path(tracker.__file__).parent / "locale")')"
+# python -I: 今いるディレクトリ（ソースの ./tracker）ではなく、/venv にインストールした tracker を見る。
+# ソース側に .mo を作っても実行用イメージには入らない
+RUN LOCALE_DIR="$(python -I -c 'import pathlib, tracker; print(pathlib.Path(tracker.__file__).parent / "locale")')" \
+    && case "$LOCALE_DIR" in /venv/*) ;; *) echo "unexpected locale dir: $LOCALE_DIR" >&2; exit 1;; esac \
+    && pybabel compile --domain django --directory "$LOCALE_DIR" \
+    && test -f "$LOCALE_DIR/ja/LC_MESSAGES/django.mo"
 
 # ---- 3. 実行用イメージ ----
 FROM python:3.11-slim-bookworm AS app
