@@ -1,0 +1,30 @@
+# cp terraform.tfvars.example terraform.tfvars して値を入れる（terraform.tfvars はコミットしない）
+
+vpc_id = "vpc-xxxxxxxx"
+
+# タスク専用に新しく作るパブリックサブネット（VPC の空いている CIDR を AZ ごとに）
+app_subnets = {
+  "ap-northeast-1a" = "10.0.10.0/24"
+  "ap-northeast-1c" = "10.0.11.0/24"
+}
+# インターネットゲートウェイ向けの既存のルートテーブル
+internet_route_table_id = "rtb-xxxxxxxx"
+# Valkey を置く既存のプライベートサブネット（本番の RDS と同じもの）
+private_subnet_ids = ["subnet-cccccccc", "subnet-dddddddd"]
+
+app_host           = "tracker-next.rtain.jp"
+paypal_test        = true
+default_from_email = "noreply@rtain.jp"
+# email_url は既定の consolemail://（メールは送らずログに出すだけ）。メール機能は使わないので本番もこのまま
+
+# DB（本番 RDS のスナップショットから復元して作る）
+database                    = "staging"
+db_snapshot_identifier      = "tracker-before-fargate-test"
+db_instance_class           = "db.t4g.micro"
+db_subnet_group_name        = "default-vpc-xxxxxxxx"
+db_admin_security_group_ids = ["sg-bastion"]
+
+# 切り替えのときは、旧 tracker を止めてから取ったスナップショットを使う
+# database               = "production"
+# db_snapshot_identifier = "tracker-before-cutover-20270105"
+# db_instance_class      = "<旧 RDS と同じクラス>"

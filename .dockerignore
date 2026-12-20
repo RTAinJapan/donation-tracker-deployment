@@ -1,0 +1,7 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+donation-tracker/.git
+donation-tracker/tracker/static/gen

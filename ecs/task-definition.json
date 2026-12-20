@@ -1,0 +1,59 @@
+{
+  "family": "tracker",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "runtimePlatform": { "cpuArchitecture": "ARM64", "operatingSystemFamily": "LINUX" },
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/tracker-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/tracker-ecs-task",
+  "containerDefinitions": [
+    {
+      "name": "app",
+      "image": "tracker-app",
+      "essential": true,
+      "portMappings": [{ "containerPort": 8000, "protocol": "tcp" }],
+      "linuxParameters": { "initProcessEnabled": true },
+      "environment": [
+        { "name": "DJANGO_DEBUG", "value": "false" },
+        { "name": "DJANGO_ALLOWED_HOSTS", "value": "${APP_HOST}" },
+        { "name": "DJANGO_CSRF_TRUSTED_ORIGINS", "value": "https://${APP_HOST}" },
+        { "name": "POSTGRES_HOST", "value": "${POSTGRES_HOST}" },
+        { "name": "POSTGRES_PORT", "value": "5432" },
+        { "name": "POSTGRES_DB", "value": "tracker" },
+        { "name": "POSTGRES_SSLMODE", "value": "require" },
+        { "name": "REDIS_URL", "value": "${REDIS_URL}" },
+        { "name": "DEFAULT_FROM_EMAIL", "value": "${DEFAULT_FROM_EMAIL}" },
+        { "name": "PAYPAL_TEST", "value": "${PAYPAL_TEST}" },
+        { "name": "WEB_CONCURRENCY", "value": "2" },
+        { "name": "FORWARDED_ALLOW_IPS", "value": "*" }
+      ],
+      "secrets": [
+        { "name": "DJANGO_SECRET_KEY", "valueFrom": "${APP_SECRET_ARN}:DJANGO_SECRET_KEY::" },
+        { "name": "EMAIL_URL", "valueFrom": "${APP_SECRET_ARN}:EMAIL_URL::" },
+        { "name": "POSTGRES_USER", "valueFrom": "${DB_SECRET_ARN}:username::" },
+        { "name": "POSTGRES_PASSWORD", "valueFrom": "${DB_SECRET_ARN}:password::" }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"
+        ],
+        "interval": 15,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/tracker",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "app"
+        }
+      }
+    }
+  ]
+}
