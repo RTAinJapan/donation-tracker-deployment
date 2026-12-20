@@ -11,6 +11,8 @@
 # （terraform_data.db_source 経由）。AWS プロバイダーは identifier の変更を「名前の変更」として
 # 扱うので、これが無いと検証用の DB の名前を変えただけのものが本番になってしまう。
 # 本番は削除保護があるので、うっかり変えても作り直しはエラーで止まる。
+# ただし terraform_data.db_source を初めて作る apply では作り直しが起きないので、
+# 切り替えの日は `terraform apply -replace='aws_db_instance.app[0]'` で明示的に作り直す。
 # null にすると DB を削除する（検証用の片付け用。本番は削除保護で止まる）。
 
 locals {
