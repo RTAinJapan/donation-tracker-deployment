@@ -56,6 +56,7 @@ docker build -t tracker-app .
 | `EMAIL_URL` | `smtp+tls://user:pass@host:587` | post_office が使う送信先 |
 | `DEFAULT_FROM_EMAIL` | | |
 | `PAYPAL_TEST` | `false` | |
+| `TRACKER_PAYPAL_ALLOW_OLD_IPN_FORMAT` | `true`（既定） | 移行前の寄付への返金などの IPN も処理する。移行前の寄付の返金期間が過ぎたら `false` にしてよい |
 | `TRACKER_PRIVACY_POLICY_URL` | 既定: `https://rtain.jp/privacy-policy/` | |
 | `TRACKER_SWEEPSTAKES_URL` | | 賞品を扱うなら必須 |
 | `LOG_LEVEL` | `INFO` | |
