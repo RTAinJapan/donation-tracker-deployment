@@ -7,6 +7,7 @@
  *   TRACKER_USER      取り込み専用ユーザーのユーザー名
  *   TRACKER_PASSWORD  そのパスワード
  *   SHEET_NAME        （任意）対象シート名。省略時は開いているシート
+ *   HEADER_ROW        （任意）見出し行の行番号。省略時は 1。これより上の行は読まない
  */
 
 var COLUMNS = {
@@ -59,7 +60,10 @@ function menuTestConnection() {
 
 function menuCheck() {
   var sheet = targetSheet_();
-  var result = runImport(sheetAdapter_(sheet), trackerClient_(), { dryRun: true });
+  var result = runImport(sheetAdapter_(sheet), trackerClient_(), {
+    dryRun: true,
+    headerRow: headerRow_(),
+  });
   SpreadsheetApp.getUi().alert(result.summary);
 }
 
@@ -74,7 +78,10 @@ function menuImport() {
   ) {
     return;
   }
-  var result = runImport(sheetAdapter_(sheet), trackerClient_(), { dryRun: false });
+  var result = runImport(sheetAdapter_(sheet), trackerClient_(), {
+    dryRun: false,
+    headerRow: headerRow_(),
+  });
   ui.alert(result.summary);
 }
 
@@ -86,21 +93,41 @@ function targetSheet_() {
   return sheet;
 }
 
+function headerRow_() {
+  var value = PropertiesService.getScriptProperties().getProperty('HEADER_ROW');
+  if (!value) return 1;
+  var row = parseInt(value, 10);
+  if (!(row >= 1) || String(row) !== String(value).trim()) {
+    throw new Error('スクリプトプロパティ HEADER_ROW は 1 以上の行番号にしてください: ' + value);
+  }
+  return row;
+}
+
 // ---------------------------------------------------------------- 本体
 
 /**
- * sheet: { values(): any[][], ensureColumn(header): colIndex, write(rowIndex, colIndex, value) }
+ * sheet: { values(): any[][], ensureColumn(rowIndex, header): colIndex, write(rowIndex, colIndex, value) }
+ *   rowIndex / colIndex は 0 始まり（values() はシートの 1 行目・A 列から）
+ * opts: { dryRun: boolean, headerRow: 見出し行の行番号（1 始まり、省略時 1） }
  * client: { get(path), post(path, body) } 失敗時は例外（.trackerErrors にサーバーのエラー）
  */
 function runImport(sheet, client, opts) {
   var values = sheet.values();
-  var header = values[0].map(function (h) {
+  var headerIndex = (opts.headerRow || 1) - 1;
+  if (headerIndex >= values.length) {
+    throw new Error((headerIndex + 1) + ' 行目（見出し行）にデータがありません');
+  }
+  var header = values[headerIndex].map(function (h) {
     return String(h).trim();
   });
   var col = {};
   ['run', 'type', 'name'].forEach(function (key) {
     col[key] = header.indexOf(COLUMNS[key]);
-    if (col[key] < 0) throw new Error('列「' + COLUMNS[key] + '」が見つかりません');
+    if (col[key] < 0) {
+      throw new Error(
+        (headerIndex + 1) + ' 行目（見出し行）に列「' + COLUMNS[key] + '」が見つかりません'
+      );
+    }
   });
   ['options', 'optionDescriptions', 'description', 'shortDescription'].forEach(function (key) {
     col[key] = header.indexOf(COLUMNS[key]);
@@ -112,7 +139,7 @@ function runImport(sheet, client, opts) {
   var rows = [];
   var errors = [];
   var skipped = 0;
-  for (var i = 1; i < values.length; i++) {
+  for (var i = headerIndex + 1; i < values.length; i++) {
     var row = parseRow_(values[i], col, i + 1);
     if (row === null) continue;
     if (row.skip) {
@@ -181,8 +208,8 @@ function runImport(sheet, client, opts) {
   }
 
   // 2. 送信。行ごとに結果をシートへ書き戻す
-  if (col.trackerId < 0) col.trackerId = sheet.ensureColumn(COLUMNS.trackerId);
-  if (col.result < 0) col.result = sheet.ensureColumn(COLUMNS.result);
+  if (col.trackerId < 0) col.trackerId = sheet.ensureColumn(headerIndex, COLUMNS.trackerId);
+  if (col.result < 0) col.result = sheet.ensureColumn(headerIndex, COLUMNS.result);
   var created = 0;
   var failed = [];
   rows.forEach(function (row) {
@@ -235,7 +262,10 @@ function parseRow_(cells, col, line) {
     description: get('description'),
     shortDescription: get('shortDescription'),
     options: splitLines_(get('options')),
-    optionDescriptions: splitLines_(get('optionDescriptions')),
+    // 選択肢説明は行の位置で選択肢と対応させる（n 行目 = n 個目の選択肢の説明、空行は説明なし）
+    optionDescriptions: splitLinesKeepEmpty_(
+      col.optionDescriptions >= 0 ? cells[col.optionDescriptions] : ''
+    ),
     trackerId: get('trackerId') ? parseInt(get('trackerId'), 10) : null,
     runId: null,
     errors: [],
@@ -252,20 +282,19 @@ function parseRow_(cells, col, line) {
   if (kind === 'goal' && row.options.length) {
     row.errors.push('目標額の投票に選択肢は付けられません');
   }
-  if (row.optionDescriptions.length && row.optionDescriptions.length !== row.options.length) {
-    row.errors.push(
-      '選択肢 (' +
-        row.options.length +
-        ' 個) と選択肢説明 (' +
-        row.optionDescriptions.length +
-        ' 個) の数が合いません'
-    );
-  }
+  row.optionDescriptions.forEach(function (d, i) {
+    if (d && i >= row.options.length) {
+      row.errors.push(
+        '選択肢説明の ' + (i + 1) + ' 行目に対応する選択肢がありません（選択肢は ' +
+          row.options.length + ' 個）'
+      );
+    }
+  });
   row.options.forEach(function (o) {
     checkLength_(row, o, LIMITS.name, '選択肢「' + o + '」');
   });
   row.optionDescriptions.forEach(function (d, i) {
-    checkLength_(row, d, LIMITS.description, (i + 1) + ' 個目の選択肢説明');
+    checkLength_(row, d, LIMITS.description, '選択肢説明の ' + (i + 1) + ' 行目');
   });
   var lower = row.options.map(function (o) {
     return o.toLowerCase();
@@ -360,6 +389,16 @@ function splitLines_(text) {
     });
 }
 
+function splitLinesKeepEmpty_(text) {
+  var lines = String(text || '')
+    .split(/\r?\n/)
+    .map(function (s) {
+      return s.trim();
+    });
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
 function checkLength_(row, text, limit, label) {
   if (text.length > limit) {
     row.errors.push(label + ' が長すぎます（' + text.length + ' / ' + limit + ' 文字）');
@@ -439,9 +478,9 @@ function sheetAdapter_(sheet) {
     values: function () {
       return sheet.getDataRange().getDisplayValues();
     },
-    ensureColumn: function (header) {
+    ensureColumn: function (rowIndex, header) {
       var col = sheet.getLastColumn() + 1;
-      sheet.getRange(1, col).setValue(header);
+      sheet.getRange(rowIndex + 1, col).setValue(header);
       return col - 1;
     },
     write: function (rowIndex, colIndex, value) {
