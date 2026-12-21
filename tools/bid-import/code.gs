@@ -262,7 +262,10 @@ function parseRow_(cells, col, line) {
     description: get('description'),
     shortDescription: get('shortDescription'),
     options: splitLines_(get('options')),
-    optionDescriptions: splitLines_(get('optionDescriptions')),
+    // 選択肢説明は行の位置で選択肢と対応させる（n 行目 = n 個目の選択肢の説明、空行は説明なし）
+    optionDescriptions: splitLinesKeepEmpty_(
+      col.optionDescriptions >= 0 ? cells[col.optionDescriptions] : ''
+    ),
     trackerId: get('trackerId') ? parseInt(get('trackerId'), 10) : null,
     runId: null,
     errors: [],
@@ -279,20 +282,19 @@ function parseRow_(cells, col, line) {
   if (kind === 'goal' && row.options.length) {
     row.errors.push('目標額の投票に選択肢は付けられません');
   }
-  if (row.optionDescriptions.length && row.optionDescriptions.length !== row.options.length) {
-    row.errors.push(
-      '選択肢 (' +
-        row.options.length +
-        ' 個) と選択肢説明 (' +
-        row.optionDescriptions.length +
-        ' 個) の数が合いません'
-    );
-  }
+  row.optionDescriptions.forEach(function (d, i) {
+    if (d && i >= row.options.length) {
+      row.errors.push(
+        '選択肢説明の ' + (i + 1) + ' 行目に対応する選択肢がありません（選択肢は ' +
+          row.options.length + ' 個）'
+      );
+    }
+  });
   row.options.forEach(function (o) {
     checkLength_(row, o, LIMITS.name, '選択肢「' + o + '」');
   });
   row.optionDescriptions.forEach(function (d, i) {
-    checkLength_(row, d, LIMITS.description, (i + 1) + ' 個目の選択肢説明');
+    checkLength_(row, d, LIMITS.description, '選択肢説明の ' + (i + 1) + ' 行目');
   });
   var lower = row.options.map(function (o) {
     return o.toLowerCase();
@@ -385,6 +387,16 @@ function splitLines_(text) {
     .filter(function (s) {
       return s !== '';
     });
+}
+
+function splitLinesKeepEmpty_(text) {
+  var lines = String(text || '')
+    .split(/\r?\n/)
+    .map(function (s) {
+      return s.trim();
+    });
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines;
 }
 
 function checkLength_(row, text, limit, label) {
