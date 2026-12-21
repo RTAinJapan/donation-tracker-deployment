@@ -94,3 +94,7 @@ docker compose exec app python manage.py createsuperuser
 ```
 
 http://localhost:8000 と http://localhost:8000/admin/ で確認できます。
+
+## 運用ツール
+
+- [tools/bid-import/](tools/bid-import/README.md): 寄付額投票をスプレッドシートから tracker に投入する Apps Script（API 経由）。
