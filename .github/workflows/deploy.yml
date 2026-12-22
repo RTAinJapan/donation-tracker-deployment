@@ -5,13 +5,21 @@ name: Deploy
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: 'デプロイ先（test はテスト環境、production は本番）'
+        type: choice
+        options:
+          - test
+          - production
+        default: test
       skip_checks:
         description: 'migrate に --skip-checks を付ける（初回の移行のときだけ）'
         type: boolean
         default: false
 
+# 同じ環境へのデプロイは1つずつ。テスト環境と本番は別々に流せる
 concurrency:
-  group: deploy-production
+  group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
 
 permissions:
@@ -22,7 +30,9 @@ jobs:
   deploy:
     # Fargate は ARM（Graviton）で動かすので、ARM のランナーでそのままビルドする
     runs-on: ubuntu-24.04-arm
-    environment: production
+    # 変数（AWS_DEPLOY_ROLE_ARN など）は GitHub の環境ごとに登録してある。
+    # どのブランチからデプロイできるかも環境の設定で決まる（本番は main だけ）
+    environment: ${{ inputs.environment }}
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
@@ -57,6 +67,8 @@ jobs:
       # そこから manage 用（ヘルスチェックとポートなし）のタスク定義を作る
       - name: Prepare task definitions
         env:
+          # リソース名の接頭辞（Terraform の name）。本番は未登録なので tracker になる
+          APP_NAME: ${{ vars.APP_NAME || 'tracker' }}
           APP_HOST: ${{ vars.APP_HOST }}
           PAYPAL_TEST: ${{ vars.PAYPAL_TEST }}
           POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}

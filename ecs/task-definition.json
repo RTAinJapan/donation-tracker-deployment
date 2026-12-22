@@ -1,12 +1,12 @@
 {
-  "family": "tracker",
+  "family": "${APP_NAME}",
   "networkMode": "awsvpc",
   "requiresCompatibilities": ["FARGATE"],
   "runtimePlatform": { "cpuArchitecture": "ARM64", "operatingSystemFamily": "LINUX" },
   "cpu": "512",
   "memory": "1024",
-  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/tracker-ecs-execution",
-  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/tracker-ecs-task",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/${APP_NAME}-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/${APP_NAME}-ecs-task",
   "containerDefinitions": [
     {
       "name": "app",
@@ -49,7 +49,7 @@
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
-          "awslogs-group": "/ecs/tracker",
+          "awslogs-group": "/ecs/${APP_NAME}",
           "awslogs-region": "${AWS_REGION}",
           "awslogs-stream-prefix": "app"
         }
