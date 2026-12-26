@@ -98,3 +98,4 @@ http://localhost:8000 と http://localhost:8000/admin/ で確認できます。
 ## 運用ツール
 
 - [tools/bid-import/](tools/bid-import/README.md): 寄付額投票をスプレッドシートから tracker に投入する Apps Script（API 経由）。
+- [tools/donation-graph/](tools/donation-graph/README.md): イベントごとの寄付総額の推移を折れ線グラフにする単独のアプリ（公開 API を読むだけ）。
