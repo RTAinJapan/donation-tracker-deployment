@@ -1,0 +1,145 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --muted: light-dark(#666666, #9c9c9c);
+  --line: light-dark(#e4e4e4, #383838);
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font:
+    14px/1.6 'Hiragino Sans',
+    'Noto Sans JP',
+    'Noto Sans CJK JP',
+    'Yu Gothic',
+    Meiryo,
+    sans-serif;
+}
+
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+.muted {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+button,
+select {
+  font: inherit;
+  padding: 4px 12px;
+}
+
+fieldset {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+}
+
+#events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+#events label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#status:empty {
+  display: none;
+}
+
+#chart {
+  position: relative;
+}
+
+/* スマートフォンでは文字が読める大きさを保ち、横にスクロールさせる */
+.scroll {
+  overflow-x: auto;
+}
+
+.scroll > svg {
+  display: block;
+  width: 100%;
+  min-width: 800px;
+  height: auto;
+}
+
+#tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#tooltip[hidden] {
+  display: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row strong {
+  flex: 0 0 100px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+td,
+th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
