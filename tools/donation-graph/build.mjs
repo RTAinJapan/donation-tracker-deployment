@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const PAGE_SIZE = 500; // tracker が 1 回に返す件数（見込みの計算にだけ使う）
 
 /** ページ分けされた一覧を順番にすべて読む。読んでいる間に増えた分の重複は id で除く */
 export async function fetchAll(url, getJson) {
@@ -54,9 +55,28 @@ export function scheduleEnd(runs, start) {
   return ends.length ? Math.round((Math.max(...ends) - start) / 60000) : null;
 }
 
+let interval = 5000;
+let nextRequest = 0;
+let requests = 0;
+
+// tracker に負荷をかけないよう、1 件ずつ、応答のあと interval ミリ秒空けて読む
 async function getJson(url) {
+  await sleep(nextRequest - Date.now());
+  try {
+    return await fetchJson(url);
+  } finally {
+    nextRequest = Date.now() + interval;
+  }
+}
+
+function sleep(ms) {
+  return new Promise(done => setTimeout(done, Math.max(0, ms)));
+}
+
+async function fetchJson(url) {
   for (let attempt = 1; ; attempt++) {
     try {
+      requests++;
       const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
       if (!response.ok) {
         throw new Error(`${url}: HTTP ${response.status}`);
@@ -66,7 +86,7 @@ async function getJson(url) {
       if (attempt === 3) {
         throw error;
       }
-      await new Promise(done => setTimeout(done, 2000 * attempt));
+      await sleep(Math.max(interval, 2000 * attempt));
     }
   }
 }
@@ -79,31 +99,46 @@ async function readCache(file) {
   }
 }
 
-async function loadEvent(api, event, cacheDir) {
-  const start = Date.parse(event.datetime);
-  // 総額と件数が前回と同じなら、寄付は読み直さない（終わったイベントは初回だけ読む）
+/** 前回の結果のうち使えるものを調べ、これから必要なリクエスト数を見積もる */
+export function planEvent(event, cached) {
+  // 総額と件数が前回と同じなら、寄付は読み直さない
   const key = JSON.stringify([event.datetime, event.donation_total, event.donation_count]);
-  const file = join(cacheDir, `${event.id}.json`);
-  let cached = await readCache(file);
-  if (cached?.key === key) {
-    console.log(`${event.name}: 前回から変更なし`);
-  } else {
-    console.log(`${event.name}: ${event.donation_count} 件を取得中…`);
+  const donations = cached?.key !== key;
+  // アーカイブ済みのイベントはスケジュールも変わらないので、1 回だけ読む
+  const runs = donations || !event.archived || !cached.archived;
+  return {
+    key,
+    donations,
+    runs,
+    requests: (donations ? Math.ceil(event.donation_count / PAGE_SIZE) : 0) + (runs ? 1 : 0),
+  };
+}
+
+async function loadEvent(api, event, cached, plan, file) {
+  const start = Date.parse(event.datetime);
+  let { count, points, end } = cached ?? {};
+  console.log(`${event.name}: ${plan.requests ? `取得中…（約 ${plan.requests} リクエスト）` : '前回から変更なし'}`);
+  if (plan.donations) {
     const donations = await fetchAll(`${api}events/${event.id}/donations/`, getJson);
-    cached = { key, count: donations.length, points: toPoints(donations, start) };
-    await mkdir(cacheDir, { recursive: true });
-    await writeFile(file, JSON.stringify(cached));
+    count = donations.length;
+    points = toPoints(donations, start);
   }
-  const runs = await fetchAll(`${api}events/${event.id}/runs/`, getJson);
+  if (plan.runs) {
+    end = scheduleEnd(await fetchAll(`${api}events/${event.id}/runs/`, getJson), start);
+  }
+  if (plan.requests) {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify({ key: plan.key, archived: event.archived, count, points, end }));
+  }
   return {
     id: event.id,
     name: event.name,
     currency: event.paypalcurrency,
     start: event.datetime,
-    end: scheduleEnd(runs, start),
-    points: cached.points,
-    total: cached.points.at(-1)?.[1] ?? 0,
-    count: cached.count,
+    end,
+    points,
+    total: points.at(-1)?.[1] ?? 0,
+    count,
   };
 }
 
@@ -125,18 +160,31 @@ async function main() {
     options: {
       tracker: { type: 'string', default: process.env.TRACKER_URL || 'https://tracker.rtain.jp' },
       out: { type: 'string', default: join(HERE, 'dist', 'index.html') },
+      interval: { type: 'string', default: '5' },
     },
   });
+  interval = Number(values.interval) * 1000;
+  if (!(interval >= 0)) {
+    throw new Error('--interval には 0 以上の秒数を指定してください');
+  }
   const api = new URL('api/v2/', values.tracker.replace(/\/*$/, '/')).href;
   const cacheDir = join(HERE, '.cache', new URL(api).host.replace(/[^\w.-]/g, '_'));
 
   const events = (await fetchAll(`${api}events/?totals`, getJson))
     .filter(event => event.donation_count > 0)
     .sort((a, b) => Date.parse(b.datetime) - Date.parse(a.datetime));
-  const loaded = [];
-  // tracker に負荷をかけないよう、1 件ずつ順番に読む
+  const jobs = [];
   for (const event of events) {
-    const data = await loadEvent(api, event, cacheDir);
+    const file = join(cacheDir, `${event.id}.json`);
+    const cached = await readCache(file);
+    jobs.push({ event, file, cached, plan: planEvent(event, cached) });
+  }
+  const planned = jobs.reduce((sum, job) => sum + job.plan.requests, 0);
+  console.log(`これから約 ${planned} リクエストを、${values.interval} 秒ずつ空けて順番に送ります`);
+
+  const loaded = [];
+  for (const { event, file, cached, plan } of jobs) {
+    const data = await loadEvent(api, event, cached, plan, file);
     if (data.points.length) {
       loaded.push(data);
     }
@@ -145,7 +193,7 @@ async function main() {
   const out = resolve(values.out);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, await renderPage({ generatedAt: new Date().toISOString(), events: loaded }));
-  console.log(`${loaded.length} イベントのグラフを書き出しました: ${out}`);
+  console.log(`${loaded.length} イベントのグラフを書き出しました（リクエスト ${requests} 回）: ${out}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

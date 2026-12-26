@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { fetchAll, renderPage, scheduleEnd, toPoints } from './build.mjs';
+import { fetchAll, planEvent, renderPage, scheduleEnd, toPoints } from './build.mjs';
 
 const start = Date.parse('2026-12-26T12:00:00+09:00');
 
@@ -55,4 +55,15 @@ test('イベント名の HTML を埋め込みデータの外に出さない', as
   const html = await renderPage({ generatedAt: '', events: [{ name: '</script><b>$&' }] });
   assert.ok(!html.includes('</script><b>'));
   assert.ok(html.includes('\\u003c/script>\\u003cb>$&'));
+});
+
+test('変わっていないイベントは読み直さない', () => {
+  const event = { datetime: 'x', donation_total: 100, donation_count: 1200, archived: true };
+  const first = planEvent(event, null);
+  assert.equal(first.requests, 4);
+  assert.equal(planEvent(event, { key: first.key, archived: true }).requests, 0);
+  // 開催中はスケジュールだけ読み直す。アーカイブされた直後にも 1 回読む
+  assert.equal(planEvent({ ...event, archived: false }, { key: first.key, archived: false }).requests, 1);
+  assert.equal(planEvent(event, { key: first.key, archived: false }).requests, 1);
+  assert.equal(planEvent({ ...event, donation_count: 1201 }, { key: first.key, archived: true }).requests, 4);
 });
