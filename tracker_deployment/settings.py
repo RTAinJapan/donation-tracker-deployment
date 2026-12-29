@@ -210,3 +210,7 @@ TRACKER_PRIVACY_POLICY_URL = env.str(
 )
 TRACKER_SWEEPSTAKES_URL = env.str('TRACKER_SWEEPSTAKES_URL', default='')
 TRACKER_LOGO = env.str('TRACKER_LOGO', default='')
+# 1 件あたりの寄付額の上限（円）。tracker 本体の既定値は 60000。
+# 寄付画面の入力チェックはイベントごとの上限（Maximum PayPal Donation）を見ず、常にこの値を使うので、
+# イベントの上限をこれより高くしても、画面からはこの額までしか寄付できない
+TRACKER_PAYPAL_MAXIMUM_AMOUNT = 100000
